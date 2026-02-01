@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLanguage, t } from '@/hooks/use-language';
-import { useUpdateProject } from '@/hooks/use-project';
+import { useUpdateProject, useDeleteProject } from '@/hooks/use-project';
 import {
   Dialog,
   DialogContent,
@@ -10,14 +10,26 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
-import { Settings } from 'lucide-react';
+import { Settings, Trash2 } from 'lucide-react';
 import { Project } from '@shared/schema';
+import { useLocation } from 'wouter';
 
 interface ProjectDialogProps {
   project: Project;
@@ -27,7 +39,9 @@ export function ProjectDialog({ project }: ProjectDialogProps) {
   const { language } = useLanguage();
   const { toast } = useToast();
   const updateProject = useUpdateProject();
+  const deleteProject = useDeleteProject();
   const [isOpen, setIsOpen] = useState(false);
+  const [, setLocation] = useLocation();
 
   const form = useForm({
     defaultValues: {
@@ -62,6 +76,15 @@ export function ProjectDialog({ project }: ProjectDialogProps) {
         },
       }
     );
+  };
+
+  const handleDelete = () => {
+    deleteProject.mutate(project.id, {
+      onSuccess: () => {
+        setIsOpen(false);
+        setLocation('/');
+      },
+    });
   };
 
   return (
@@ -111,20 +134,53 @@ export function ProjectDialog({ project }: ProjectDialogProps) {
             </CardContent>
           </Card>
 
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsOpen(false)}
-            >
-              {t('cancel', language)}
-            </Button>
-            <Button
-              type="submit"
-              disabled={updateProject.isPending}
-            >
-              {updateProject.isPending ? t('saving', language) : t('save_changes', language)}
-            </Button>
+          <div className="flex flex-col gap-4">
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsOpen(false)}
+              >
+                {t('cancel', language)}
+              </Button>
+              <Button
+                type="submit"
+                disabled={updateProject.isPending}
+              >
+                {updateProject.isPending ? t('saving', language) : t('save_changes', language)}
+              </Button>
+            </div>
+
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  className="gap-2 w-full"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {t('delete_project', language)}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t('delete_project_confirm', language)}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t('delete_project_warning', language)}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t('cancel', language)}</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={handleDelete}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    {t('delete', language)}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </form>
       </DialogContent>

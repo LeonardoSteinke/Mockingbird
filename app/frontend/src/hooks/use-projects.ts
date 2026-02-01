@@ -42,7 +42,7 @@ export function useCreateProject() {
         const error = await res.json();
         throw new Error(error.error || error.message || "Failed to create project");
       }
-      return api.projects.create.responses[201].parse(await res.json());
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [api.projects.list.path] });

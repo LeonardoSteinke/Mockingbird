@@ -321,7 +321,7 @@ export default function EmulatorPage() {
         <motion.div 
           className={cn(
             "flex-1 overflow-y-auto bg-background transition-all duration-500",
-            showConsole && "pr-[432px]"
+            showConsole && "pr-[520px]"
           )}
         >
           {selectedEndpoint ? (
@@ -354,13 +354,13 @@ export default function EmulatorPage() {
         {project && (
           <motion.div
             className={cn(
-              "border-l overflow-hidden bg-muted/20 flex flex-col w-[432px] h-full fixed right-0 top-16",
+              "border-l overflow-hidden bg-muted/20 flex flex-col w-[520px] h-full fixed right-0 top-16",
               !showConsole && "pointer-events-none"
             )}
             initial={false}
             animate={{ 
               opacity: showConsole ? 1 : 0,
-              x: showConsole ? 0 : 432
+              x: showConsole ? 0 : 520
             }}
             transition={{ duration: 0.5, ease: "easeInOut" }}
           >

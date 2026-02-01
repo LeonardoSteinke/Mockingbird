@@ -1,0 +1,54 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mockingbird-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mockingbird}
+      POSTGRES_USER: ${POSTGRES_USER:-mockingbird}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mockingbird}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build:
+      context: ./app/backend
+      target: development
+    container_name: mockingbird-backend
+    environment:
+      PORT: ${BACKEND_PORT:-3000}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://mockingbird:mockingbird@postgres:5432/mockingbird?schema=public}
+      JWT_SECRET: ${JWT_SECRET:-change-me}
+      NODE_ENV: development
+    ports:
+      - "${BACKEND_PORT:-3000}:3000"
+    volumes:
+      - ./app/backend/src:/app/src
+      - ./app/backend/prisma:/app/prisma
+      - ./app/backend/prisma.config.ts:/app/prisma.config.ts
+    depends_on:
+      - postgres
+
+  frontend:
+    build:
+      context: ./app/frontend
+    container_name: mockingbird-frontend
+    environment:
+      VITE_API_BASE: ${VITE_API_BASE:-http://localhost:3000}
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    volumes:
+      - ./app/frontend/src:/app/src
+      - ./app/frontend/public:/app/public
+      - ./app/frontend/index.html:/app/index.html
+      - ./app/frontend/vite.config.ts:/app/vite.config.ts
+      - ./app/frontend/tailwind.config.js:/app/tailwind.config.js
+      - ./app/frontend/postcss.config.cjs:/app/postcss.config.cjs
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
