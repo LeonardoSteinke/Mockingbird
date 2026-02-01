@@ -6,8 +6,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = "file:./app/backend/prisma/dev.db"
+  provider = "postgresql"
 }
 
 model User {

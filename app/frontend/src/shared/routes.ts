@@ -1,6 +1,4 @@
-import { getApiUrl } from '@/lib/api';
-
-const API_BASE = getApiUrl();
+const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:3000';
 
 export function buildUrl(path: string, params?: Record<string, any>): string {
   if (!params) return API_BASE + path;

@@ -1,18 +1,27 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTheme } from "@/hooks/use-theme";
+import { useAuth } from "@/hooks/use-auth";
 import AuthPage from "@/pages/Auth";
 import ProjectsPage from "@/pages/Projects";
 import EmulatorPage from "@/pages/Emulator";
 import NotFound from "@/pages/not-found";
 
+function RootRedirect() {
+  const { user } = useAuth();
+  if (user) {
+    return <Redirect to="/projects" />;
+  }
+  return <AuthPage />;
+}
+
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={AuthPage} />
+      <Route path="/" component={RootRedirect} />
       <Route path="/auth" component={AuthPage} />
       <Route path="/projects" component={ProjectsPage} />
       <Route path="/project/:id" component={EmulatorPage} />

@@ -10,39 +10,76 @@ Mockingbird é um simulador dinâmico de API desenvolvido como um monorepo Node.
 - **Interface Web**: Frontend em React com Tailwind CSS para gerenciamento visual.
 - **Backend Robusto**: Servidor Node.js com TypeScript para processamento das simulações.
 
-## Instalação
+## Instalação e Execução
 
-Execute o comando abaixo para instalar todas as dependências:
+### Opção 1: Docker (Recomendado para produção)
+
+**Requisitos:** Docker e Docker Compose
 
 ```bash
-npm install
+docker compose up --build
 ```
 
-## Execução
+**Acesso:**
+- Frontend: http://localhost:5173
+- Backend: http://localhost:3000
+- Banco: PostgreSQL (localhost:5432)
 
-Para executar tanto o frontend quanto o backend simultaneamente, use:
+### Opção 2: Desenvolvimento Nativo (SQLite)
 
+**Requisitos:** Node.js 22+
+
+#### Setup Rápido
 ```bash
+./setup-native.sh
+```
+
+#### Setup Manual
+
+1. **Backend:**
+```bash
+cd app/backend
+npm install
 npm run dev
 ```
 
-Isso iniciará o frontend em uma porta (geralmente 5173) e o backend em outra (geralmente 3000).
-
-### Apenas Frontend
-
-Para executar apenas o frontend:
-
+2. **Frontend (em outro terminal):**
 ```bash
-npm run --workspace=frontend dev
+cd app/frontend
+npm install
+npm run dev
 ```
 
-### Apenas Backend
+**Acesso:**
+- Frontend: http://localhost:5173
+- Backend: http://localhost:3000
+- Banco: SQLite (app/backend/prisma/dev.db)
 
-Para executar apenas o backend:
+### Diferenças
+
+| Aspecto | Docker | Nativo |
+|--------|--------|--------|
+| Banco de Dados | PostgreSQL | SQLite |
+| Setup | `docker compose up` | `./setup-native.sh` |
+| Isolamento | Total | Do sistema |
+| Para produção | ✅ | ❌ |
+| Para desenvolvimento | ✅ | ✅ (recomendado) |
+
+---
+
+## Documentação Completa
+
+Veja [SETUP.md](./SETUP.md) para instruções detalhadas e troubleshooting.
 
 ```bash
-npm run --workspace=backend dev
+cp .env.example .env
+docker compose up --build
 ```
+
+Serviços:
+- Frontend: http://localhost:5173
+- Backend: http://localhost:3000
+- Postgres: localhost:5432 (db: mockingbird)
 
 ## Testes
 

@@ -130,14 +130,14 @@ export function ProfileDialog() {
           <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as typeof activeTab)} className="w-full">
             <TabsList className="relative grid w-full grid-cols-3">
               <motion.div
-                className="absolute inset-y-1 left-1 rounded-md bg-muted/70 dark:bg-muted/40"
+                className="absolute inset-y-1 left-1 rounded-md bg-primary/20 border border-primary/30"
                 style={{ width: 'calc((100% - 0.5rem) / 3)' }}
                 animate={{ x: `calc(100% * ${tabIndex})` }}
                 transition={{ type: 'spring', stiffness: 300, damping: 30 }}
               />
-              <TabsTrigger value="profile">{t('basic_information', language)}</TabsTrigger>
-              <TabsTrigger value="password">{t('change_password', language)}</TabsTrigger>
-              <TabsTrigger value="theme">{t('display_settings', language)}</TabsTrigger>
+              <TabsTrigger value="profile" className="relative z-10 data-[state=active]:text-primary data-[state=active]:font-semibold">{t('basic_information', language)}</TabsTrigger>
+              <TabsTrigger value="password" className="relative z-10 data-[state=active]:text-primary data-[state=active]:font-semibold">{t('change_password', language)}</TabsTrigger>
+              <TabsTrigger value="theme" className="relative z-10 data-[state=active]:text-primary data-[state=active]:font-semibold">{t('display_settings', language)}</TabsTrigger>
             </TabsList>
             <TabsContent value="profile" className="pt-4">
               <Card className="border-border/60">
