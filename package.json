@@ -1,0 +1,11 @@
+{
+  "name": "mockingbird-monorepo",
+  "private": true,
+  "workspaces": ["app/*"],
+  "scripts": {
+    "dev": "concurrently \"npm run --workspace=frontend dev\" \"npm run --workspace=backend dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^7.6.0"
+  }
+}

@@ -1,0 +1,61 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./app/backend/prisma/dev.db"
+}
+
+model User {
+  id       Int       @id @default(autoincrement())
+  login    String    @unique
+  name     String
+  password String
+  projects Project[]
+  createdAt DateTime  @default(now())
+}
+
+model Project {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String?   // Optional project description
+  token       String    @unique // UUID for public access
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoints   Endpoint[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Endpoint {
+  id          Int     @id @default(autoincrement())
+  path        String
+  method      String
+  name        String?
+  authType    String? // none, bearer, basic
+  authValue   String? // token or user:pass
+  statusCode  Int     @default(200)
+  delay       Int     @default(0) // delay in milliseconds
+  headers     String? // JSON stringified headers
+  responseBody String @default("{}")
+  activeResponseStatusCode Int? // Which status code to return by default
+  order       Int     @default(0) // Display order for sorting
+  projectId   Int
+  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  responses   Response[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Response {
+  id          Int     @id @default(autoincrement())
+  statusCode  Int
+  responseBody String
+  endpointId  Int
+  endpoint    Endpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
