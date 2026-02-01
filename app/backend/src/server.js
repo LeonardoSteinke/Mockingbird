@@ -8,6 +8,8 @@ const app = express();
 const port = process.env.PORT || 3000;
 const prisma = new PrismaClient({ log: ['query', 'error', 'warn'] });
 const JWT_SECRET = 'your-secret-key'; // Use env var in production
+// Store SSE clients by project token
+const sseClients = new Map();
 app.use(cors());
 app.use(express.json());
 // Middleware de auth
@@ -57,14 +59,54 @@ app.post('/login', async (req, res) => {
         res.status(500).json({ error: 'Login failed' });
     }
 });
+// Atualizar perfil do usuário
+app.put('/profile', authenticate, async (req, res) => {
+    const { name, currentPassword, newPassword } = req.body;
+    const userId = req.user.id;
+    try {
+        const user = await prisma.user.findUnique({ where: { id: userId } });
+        if (!user)
+            return res.status(404).json({ error: 'User not found' });
+        // If changing password, verify current password
+        if (newPassword) {
+            if (!currentPassword) {
+                return res.status(400).json({ error: 'Current password required to change password' });
+            }
+            if (!(await bcrypt.compare(currentPassword, user.password))) {
+                return res.status(400).json({ error: 'Current password is incorrect' });
+            }
+        }
+        const updatedUser = await prisma.user.update({
+            where: { id: userId },
+            data: {
+                name: name || user.name,
+                password: newPassword ? await bcrypt.hash(newPassword, 10) : user.password,
+            },
+        });
+        const token = jwt.sign({ id: updatedUser.id, login: updatedUser.login, name: updatedUser.name }, JWT_SECRET);
+        res.json({ token, user: { id: updatedUser.id, login: updatedUser.login, name: updatedUser.name } });
+    }
+    catch (error) {
+        console.error('Error updating profile:', error);
+        res.status(500).json({ error: 'Failed to update profile' });
+    }
+});
 // Listar projetos
 app.get('/projects', authenticate, async (req, res) => {
     try {
         const projects = await prisma.project.findMany({
             where: { userId: req.user.id },
-            include: { endpoints: { include: { responses: true } } },
+            include: { endpoints: { include: { responses: true }, orderBy: { order: 'asc' } } },
         });
-        res.json(projects);
+        // Parse headers JSON for each endpoint in each project
+        const projectsWithParsedHeaders = projects.map((project) => ({
+            ...project,
+            endpoints: project.endpoints.map((ep) => ({
+                ...ep,
+                headers: ep.headers ? JSON.parse(ep.headers) : {},
+            })),
+        }));
+        res.json(projectsWithParsedHeaders);
     }
     catch (error) {
         console.error('Error fetching projects:', error);
@@ -89,17 +131,46 @@ app.post('/projects', authenticate, async (req, res) => {
         res.status(500).json({ error: 'Failed to create project' });
     }
 });
+// Atualizar projeto
+app.put('/projects/:projectId', authenticate, async (req, res) => {
+    const { projectId } = req.params;
+    const { name, description } = req.body;
+    try {
+        const project = await prisma.project.findFirst({
+            where: { id: Number(projectId), userId: req.user.id },
+        });
+        if (!project)
+            return res.status(404).json({ error: 'Project not found' });
+        const updatedProject = await prisma.project.update({
+            where: { id: Number(projectId) },
+            data: {
+                name: name || project.name,
+                description: description || project.description,
+            },
+        });
+        res.json(updatedProject);
+    }
+    catch (error) {
+        console.error('Error updating project:', error);
+        res.status(500).json({ error: 'Failed to update project' });
+    }
+});
 // Listar endpoints de um projeto
 app.get('/projects/:projectId/endpoints', authenticate, async (req, res) => {
     const { projectId } = req.params;
     try {
         const project = await prisma.project.findFirst({
             where: { id: Number(projectId), userId: req.user.id },
-            include: { endpoints: { include: { responses: true } } },
+            include: { endpoints: { include: { responses: true }, orderBy: { order: 'asc' } } },
         });
         if (!project)
             return res.status(404).json({ error: 'Project not found' });
-        res.json(project.endpoints);
+        // Parse headers JSON for each endpoint
+        const endpoints = project.endpoints.map((ep) => ({
+            ...ep,
+            headers: ep.headers ? JSON.parse(ep.headers) : {},
+        }));
+        res.json(endpoints);
     }
     catch (error) {
         console.error('Error fetching endpoints:', error);
@@ -109,22 +180,39 @@ app.get('/projects/:projectId/endpoints', authenticate, async (req, res) => {
 // Criar endpoint
 app.post('/projects/:projectId/endpoints', authenticate, async (req, res) => {
     const { projectId } = req.params;
-    const { path, method, authType, authValue, responses } = req.body;
+    const { path, method, name, authType, authValue, statusCode, delay, headers, responseBody, responses, activeResponseStatusCode } = req.body;
+    // Validate delay is a non-negative number
+    if (delay !== undefined && (typeof delay !== 'number' || delay < 0)) {
+        return res.status(400).json({ error: 'Delay must be a non-negative number in milliseconds' });
+    }
     try {
         const project = await prisma.project.findFirst({
             where: { id: Number(projectId), userId: req.user.id },
         });
         if (!project)
             return res.status(404).json({ error: 'Project not found' });
+        // Get the current max order value
+        const maxOrderEndpoint = await prisma.endpoint.findFirst({
+            where: { projectId: Number(projectId) },
+            orderBy: { order: 'desc' },
+        });
+        const nextOrder = (maxOrderEndpoint?.order || 0) + 1;
         const endpoint = await prisma.endpoint.create({
             data: {
                 path,
                 method: method || 'GET',
+                name: name || null,
                 authType: authType || 'none',
-                authValue,
+                authValue: authValue || null,
+                statusCode: statusCode || 200,
+                delay: delay || 0,
+                headers: headers ? JSON.stringify(headers) : null,
+                responseBody: responseBody || '{}',
+                activeResponseStatusCode: activeResponseStatusCode || (statusCode || 200),
+                order: nextOrder,
                 projectId: Number(projectId),
                 responses: {
-                    create: responses || [{ statusCode: 200, responseBody: '{}' }],
+                    create: responses || [{ statusCode: statusCode || 200, responseBody: responseBody || '{}' }],
                 },
             },
             include: { responses: true },
@@ -139,7 +227,11 @@ app.post('/projects/:projectId/endpoints', authenticate, async (req, res) => {
 // Editar endpoint
 app.put('/projects/:projectId/endpoints/:id', authenticate, async (req, res) => {
     const { projectId, id } = req.params;
-    const { path, method, authType, authValue, responses } = req.body;
+    const { path, method, name, authType, authValue, statusCode, delay, headers, responseBody, responses, activeResponseStatusCode } = req.body;
+    // Validate delay is a non-negative number
+    if (delay !== undefined && (typeof delay !== 'number' || delay < 0)) {
+        return res.status(400).json({ error: 'Delay must be a non-negative number in milliseconds' });
+    }
     try {
         const project = await prisma.project.findFirst({
             where: { id: Number(projectId), userId: req.user.id },
@@ -154,8 +246,14 @@ app.put('/projects/:projectId/endpoints/:id', authenticate, async (req, res) => 
             data: {
                 path,
                 method,
-                authType,
-                authValue,
+                name: name || null,
+                authType: authType || 'none',
+                authValue: authValue || null,
+                statusCode: statusCode || 200,
+                delay: delay || 0,
+                headers: headers ? JSON.stringify(headers) : null,
+                responseBody: responseBody || '{}',
+                activeResponseStatusCode: activeResponseStatusCode || (statusCode || 200),
                 responses: {
                     create: responses || [],
                 },
@@ -187,11 +285,82 @@ app.delete('/projects/:projectId/endpoints/:id', authenticate, async (req, res) 
         res.status(500).json({ error: 'Failed to delete endpoint' });
     }
 });
+// Reorder endpoints
+app.post('/projects/:projectId/endpoints/reorder', authenticate, async (req, res) => {
+    const { projectId } = req.params;
+    const { endpointIds } = req.body;
+    try {
+        const project = await prisma.project.findFirst({
+            where: { id: Number(projectId), userId: req.user.id },
+        });
+        if (!project)
+            return res.status(404).json({ error: 'Project not found' });
+        // Update order for each endpoint
+        for (let i = 0; i < endpointIds.length; i++) {
+            await prisma.endpoint.update({
+                where: { id: Number(endpointIds[i]) },
+                data: { order: i },
+            });
+        }
+        res.json({ success: true });
+    }
+    catch (error) {
+        console.error('Error reordering endpoints:', error);
+        res.status(500).json({ error: 'Failed to reorder endpoints' });
+    }
+});
+// SSE endpoint for real-time API call logs
+app.get('/api/logs/:projectToken', (req, res) => {
+    const { projectToken } = req.params;
+    // Set headers for SSE
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.flushHeaders();
+    // Add this client to the list for this project
+    if (!sseClients.has(projectToken)) {
+        sseClients.set(projectToken, []);
+    }
+    sseClients.get(projectToken).push(res);
+    console.log(`SSE client connected for project ${projectToken}. Total clients: ${sseClients.get(projectToken).length}`);
+    // Remove client on disconnect
+    req.on('close', () => {
+        const clients = sseClients.get(projectToken);
+        if (clients) {
+            const index = clients.indexOf(res);
+            if (index > -1) {
+                clients.splice(index, 1);
+            }
+            if (clients.length === 0) {
+                sseClients.delete(projectToken);
+            }
+            console.log(`SSE client disconnected for project ${projectToken}. Remaining clients: ${clients.length}`);
+        }
+    });
+});
+// Helper function to broadcast API call to SSE clients
+function broadcastApiCall(projectToken, logData) {
+    const clients = sseClients.get(projectToken);
+    if (clients && clients.length > 0) {
+        const message = `data: ${JSON.stringify(logData)}\n\n`;
+        clients.forEach(client => {
+            try {
+                client.write(message);
+            }
+            catch (error) {
+                console.error('Error sending SSE message:', error);
+            }
+        });
+        console.log(`Broadcasted API call to ${clients.length} client(s) for project ${projectToken}`);
+    }
+}
 // Simular endpoint (mock) - protegido por project token
 app.all('/mock/:projectToken/*', async (req, res) => {
     const { projectToken } = req.params;
     const path = req.path.replace(`/mock/${projectToken}`, '');
     const method = req.method;
+    const requestStartTime = Date.now();
     try {
         const project = await prisma.project.findUnique({
             where: { token: projectToken },
@@ -231,9 +400,14 @@ app.all('/mock/:projectToken/*', async (req, res) => {
                     }
                 }
             }
-            // For simplicity, return the first response or the one with 200
-            const response = endpoint.responses.find(r => r.statusCode === 200) || endpoint.responses[0];
+            // Return the active response or the first one
+            const activeStatusCode = endpoint.activeResponseStatusCode || endpoint.responses?.[0]?.statusCode || 200;
+            const response = endpoint.responses.find((r) => r.statusCode === activeStatusCode) || endpoint.responses[0];
             if (response) {
+                // Apply delay if configured
+                if (endpoint.delay && endpoint.delay > 0) {
+                    await new Promise(resolve => setTimeout(resolve, endpoint.delay));
+                }
                 let responseBody;
                 try {
                     responseBody = JSON.parse(response.responseBody);
@@ -241,18 +415,82 @@ app.all('/mock/:projectToken/*', async (req, res) => {
                 catch {
                     responseBody = { error: 'Invalid JSON in responseBody' };
                 }
+                // Set headers if configured
+                if (endpoint.headers) {
+                    try {
+                        const headers = JSON.parse(endpoint.headers);
+                        Object.entries(headers).forEach(([key, value]) => {
+                            res.set(key, String(value));
+                        });
+                    }
+                    catch {
+                        // Ignore header parsing errors
+                    }
+                }
+                const responseTime = Date.now() - requestStartTime;
+                // Broadcast API call to SSE clients
+                broadcastApiCall(projectToken, {
+                    id: uuidv4(),
+                    timestamp: new Date().toISOString(),
+                    method,
+                    path,
+                    statusCode: response.statusCode,
+                    responseTime,
+                    projectToken,
+                    requestBody: req.body || null,
+                    responseBody: responseBody,
+                });
                 res.status(response.statusCode).json(responseBody);
             }
             else {
-                res.status(500).json({ error: 'No response defined' });
+                const responseTime = Date.now() - requestStartTime;
+                const errorResponse = { error: 'No response defined' };
+                broadcastApiCall(projectToken, {
+                    id: uuidv4(),
+                    timestamp: new Date().toISOString(),
+                    method,
+                    path,
+                    statusCode: 500,
+                    responseTime,
+                    projectToken,
+                    requestBody: req.body || null,
+                    responseBody: errorResponse,
+                });
+                res.status(500).json(errorResponse);
             }
         }
         else {
-            res.status(404).json({ error: 'Endpoint not found' });
+            const responseTime = Date.now() - requestStartTime;
+            const errorResponse = { error: 'Endpoint not found' };
+            broadcastApiCall(projectToken, {
+                id: uuidv4(),
+                timestamp: new Date().toISOString(),
+                method,
+                path,
+                statusCode: 404,
+                responseTime,
+                projectToken,
+                requestBody: req.body || null,
+                responseBody: errorResponse,
+            });
+            res.status(404).json(errorResponse);
         }
     }
     catch (error) {
-        res.status(500).json({ error: 'Mock failed' });
+        const responseTime = Date.now() - requestStartTime;
+        const errorResponse = { error: 'Mock failed' };
+        broadcastApiCall(projectToken, {
+            id: uuidv4(),
+            timestamp: new Date().toISOString(),
+            method,
+            path,
+            statusCode: 500,
+            responseTime,
+            projectToken,
+            requestBody: req.body || null,
+            responseBody: errorResponse,
+        });
+        res.status(500).json(errorResponse);
     }
 });
 app.listen(port, () => {

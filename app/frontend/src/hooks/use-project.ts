@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './use-auth';
+import { getApiUrl } from '@/lib/api';
 
 interface UpdateProjectInput {
   name?: string;
@@ -12,7 +13,7 @@ export function useUpdateProject() {
 
   return useMutation({
     mutationFn: async ({ projectId, data }: { projectId: number; data: UpdateProjectInput }) => {
-      const res = await fetch(`http://localhost:3000/projects/${projectId}`, {
+      const res = await fetch(`${getApiUrl()}/projects/${projectId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

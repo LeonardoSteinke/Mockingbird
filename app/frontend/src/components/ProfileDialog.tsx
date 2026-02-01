@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAuth } from '@/hooks/use-auth';
 import { useLanguage, t } from '@/hooks/use-language';
 import { useUpdateProfile } from '@/hooks/use-profile';
+import { useTheme } from '@/hooks/use-theme';
+import { motion } from 'framer-motion';
 import {
   Dialog,
   DialogContent,
@@ -14,6 +16,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { User } from 'lucide-react';
@@ -21,9 +31,12 @@ import { User } from 'lucide-react';
 export function ProfileDialog() {
   const { user } = useAuth();
   const { language } = useLanguage();
+  const { theme, setTheme } = useTheme();
   const { toast } = useToast();
   const updateProfile = useUpdateProfile();
   const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'profile' | 'password' | 'theme'>('profile');
+  const tabIndex = activeTab === 'profile' ? 0 : activeTab === 'password' ? 1 : 2;
 
   const form = useForm({
     defaultValues: {
@@ -33,6 +46,28 @@ export function ProfileDialog() {
       confirmPassword: '',
     },
   });
+
+  const handleCancel = () => {
+    form.reset({
+      name: user?.name || '',
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: '',
+    });
+    setIsOpen(false);
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      form.reset({
+        name: user?.name || '',
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      });
+      setActiveTab('profile');
+    }
+  }, [isOpen, user?.name, form]);
 
   const onSubmit = (data: any) => {
     if (data.newPassword && data.newPassword !== data.confirmPassword) {
@@ -83,7 +118,7 @@ export function ProfileDialog() {
           {t('profile', language)}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[720px]">
         <DialogHeader>
           <DialogTitle>{t('profile', language)}</DialogTitle>
           <DialogDescription>
@@ -92,78 +127,135 @@ export function ProfileDialog() {
         </DialogHeader>
 
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <Card className="border-border/60">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">{t('basic_information', language)}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="login">Login</Label>
-                <Input
-                  id="login"
-                  value={user?.login || ''}
-                  disabled
-                  className="bg-muted"
-                />
-                <p className="text-xs text-muted-foreground">{t('login_cannot_be_changed', language)}</p>
-              </div>
+          <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as typeof activeTab)} className="w-full">
+            <TabsList className="relative grid w-full grid-cols-3">
+              <motion.div
+                className="absolute inset-y-1 left-1 rounded-md bg-muted/70 dark:bg-muted/40"
+                style={{ width: 'calc((100% - 0.5rem) / 3)' }}
+                animate={{ x: `calc(100% * ${tabIndex})` }}
+                transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+              />
+              <TabsTrigger value="profile">{t('basic_information', language)}</TabsTrigger>
+              <TabsTrigger value="password">{t('change_password', language)}</TabsTrigger>
+              <TabsTrigger value="theme">{t('display_settings', language)}</TabsTrigger>
+            </TabsList>
+            <TabsContent value="profile" className="pt-4">
+              <Card className="border-border/60">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-medium">{t('basic_information', language)}</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="login">{t('login', language)}</Label>
+                      <Input
+                        id="login"
+                        value={user?.login || ''}
+                        disabled
+                        className="bg-muted"
+                      />
+                      <p className="text-xs text-muted-foreground">{t('login_cannot_be_changed', language)}</p>
+                    </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="name">{t('name', language)}</Label>
-                <Input
-                  id="name"
-                  placeholder={t('name', language)}
-                  {...form.register('name')}
-                />
-              </div>
-            </CardContent>
-          </Card>
+                    <div className="space-y-2">
+                      <Label htmlFor="userId">{t('user_id', language)}</Label>
+                      <Input
+                        id="userId"
+                        value={user?.id ? String(user.id) : ''}
+                        disabled
+                        className="bg-muted"
+                      />
+                    </div>
+                  </div>
 
-          <Card className="border-border/60">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">{t('change_password', language)}</CardTitle>
-              <CardDescription className="text-xs">
-                {t('leave_blank_no_change', language)}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="currentPassword">{t('current_password', language)}</Label>
-                <Input
-                  id="currentPassword"
-                  type="password"
-                  placeholder={t('enter_current_password', language)}
-                  {...form.register('currentPassword')}
-                />
-              </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="name">{t('name', language)}</Label>
+                    <Input
+                      id="name"
+                      placeholder={t('name', language)}
+                      {...form.register('name')}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-              <div className="space-y-2">
-                <Label htmlFor="newPassword">{t('new_password', language)}</Label>
-                <Input
-                  id="newPassword"
-                  type="password"
-                  placeholder={t('enter_new_password', language)}
-                  {...form.register('newPassword')}
-                />
-              </div>
+            <TabsContent value="password" className="pt-4">
+              <Card className="border-border/60">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-medium">{t('change_password', language)}</CardTitle>
+                  <CardDescription className="text-xs">
+                    {t('leave_blank_no_change', language)}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="currentPassword">{t('current_password', language)}</Label>
+                    <Input
+                      id="currentPassword"
+                      type="password"
+                      placeholder={t('enter_current_password', language)}
+                      {...form.register('currentPassword')}
+                    />
+                  </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">{t('confirm_password', language)}</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  placeholder={t('confirm_new_password', language)}
-                  {...form.register('confirmPassword')}
-                />
-              </div>
-            </CardContent>
-          </Card>
+                  <div className="space-y-2">
+                    <Label htmlFor="newPassword">{t('new_password', language)}</Label>
+                    <Input
+                      id="newPassword"
+                      type="password"
+                      placeholder={t('enter_new_password', language)}
+                      {...form.register('newPassword')}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="confirmPassword">{t('confirm_password', language)}</Label>
+                    <Input
+                      id="confirmPassword"
+                      type="password"
+                      placeholder={t('confirm_new_password', language)}
+                      {...form.register('confirmPassword')}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="theme" className="pt-4">
+              <Card className="border-border/60">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-medium">{t('display_settings', language)}</CardTitle>
+                  <CardDescription className="text-xs">
+                    {t('display_settings_desc', language)}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>{t('theme', language)}</Label>
+                    <Select
+                      value={theme}
+                      onValueChange={(val) => setTheme(val as "light" | "dark")}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={t('select_theme', language)} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="light">{t('light_mode', language)}</SelectItem>
+                        <SelectItem value="dark">{t('dark_mode', language)}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
 
           <div className="flex gap-2">
             <Button
               type="button"
               variant="outline"
-              onClick={() => setIsOpen(false)}
+              onClick={handleCancel}
             >
               {t('cancel', language)}
             </Button>

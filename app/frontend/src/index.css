@@ -5,6 +5,10 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
   :root {
     --background: 210 20% 98%;
     --foreground: 222 47% 11%;
@@ -38,33 +42,34 @@
   }
 
   .dark {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
+    /* Darcula-inspired palette */
+    --background: 220 13% 14%;
+    --foreground: 210 15% 92%;
     
-    --card: 222 47% 11%;
-    --card-foreground: 210 40% 98%;
+    --card: 220 13% 16%;
+    --card-foreground: 210 15% 92%;
     
-    --popover: 222 47% 11%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 220 13% 16%;
+    --popover-foreground: 210 15% 92%;
     
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
+    --primary: 211 90% 62%;
+    --primary-foreground: 220 13% 12%;
     
-    --secondary: 217 32% 17%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 220 12% 20%;
+    --secondary-foreground: 210 15% 92%;
     
-    --muted: 217 32% 17%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 220 10% 22%;
+    --muted-foreground: 215 10% 70%;
     
-    --accent: 217 32% 17%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 220 12% 24%;
+    --accent-foreground: 210 15% 92%;
     
-    --destructive: 0 62% 30%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 62% 35%;
+    --destructive-foreground: 210 15% 92%;
     
-    --border: 217 32% 17%;
-    --input: 217 32% 17%;
-    --ring: 224 76% 48%;
+    --border: 220 10% 26%;
+    --input: 220 10% 26%;
+    --ring: 211 90% 62%;
   }
 }
 

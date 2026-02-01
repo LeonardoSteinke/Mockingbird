@@ -4,11 +4,13 @@ import { useAuth } from "@/hooks/use-auth";
 import { useLanguage, t } from "@/hooks/use-language";
 import { useProjects } from "@/hooks/use-projects";
 import { useEndpoints, useCreateEndpoint, useReorderEndpoints } from "@/hooks/use-endpoints";
+import { cn } from "@/lib/utils";
 import { EndpointEditor } from "@/components/EndpointEditor";
 import { EndpointListItem } from "@/components/EndpointListItem";
 import { ProfileDialog } from "@/components/ProfileDialog";
 import { ProjectDialog } from "@/components/ProjectDialog";
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { ApiConsole } from "@/components/ApiConsole";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -23,14 +25,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { 
   ArrowLeft, 
   Search, 
   Plus, 
   Layers, 
-  Code2,
-  Zap
+  Zap,
+  Terminal
 } from "lucide-react";
 
 export default function EmulatorPage() {
@@ -56,6 +58,7 @@ export default function EmulatorPage() {
   const [draggedEndpointId, setDraggedEndpointId] = useState<number | null>(null);
   const [dragOverEndpointId, setDragOverEndpointId] = useState<number | null>(null);
   const [localEndpoints, setLocalEndpoints] = useState(endpoints);
+  const [showConsole, setShowConsole] = useState(false);
 
   // Filter endpoints
   const filteredEndpoints = useMemo(() => {
@@ -229,9 +232,14 @@ export default function EmulatorPage() {
         </div>
         
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="gap-2 hidden sm:flex">
-            <Code2 className="h-4 w-4" />
-            {t('export_config', language)}
+          <Button 
+            variant={showConsole ? "default" : "outline"} 
+            size="sm" 
+            className="gap-2"
+            onClick={() => setShowConsole(!showConsole)}
+          >
+            <Terminal className="h-4 w-4" />
+            {t('api_console', language)}
           </Button>
           {project && <ProjectDialog project={project} />}
           <LanguageSelector />
@@ -240,9 +248,15 @@ export default function EmulatorPage() {
       </header>
 
       {/* Main Content */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* Sidebar List */}
-        <div className="w-80 border-r bg-muted/5 flex flex-col shrink-0">
+      <motion.div className="flex-1 flex flex-col overflow-hidden">
+        <motion.div layout layoutDependency={showConsole} className="flex flex-1 overflow-hidden">
+          {/* Sidebar List */}
+          <motion.div
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.25 }}
+            className="w-80 border-r bg-muted/5 flex flex-col shrink-0"
+          >
           <div className="p-4 space-y-4 border-b">
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -277,50 +291,51 @@ export default function EmulatorPage() {
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {filteredEndpoints?.map((endpoint) => (
-                    <EndpointListItem
+                  {filteredEndpoints?.map((endpoint, index) => (
+                    <motion.div
                       key={endpoint.id}
-                      endpoint={endpoint}
-                      isSelected={selectedEndpointId === endpoint.id}
-                      onClick={() => handleSelectEndpoint(endpoint.id)}
-                      onDragStart={(e) => handleDragStart(e, endpoint.id)}
-                      onDragOver={(e) => handleDragOver(e, endpoint.id)}
-                      onDragLeave={handleDragLeave}
-                      onDrop={(e) => handleDrop(e, endpoint)}
-                      isDragging={draggedEndpointId === endpoint.id}
-                      isDragOver={dragOverEndpointId === endpoint.id}
-                    />
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.25, delay: index * 0.03 }}
+                    >
+                      <EndpointListItem
+                        endpoint={endpoint}
+                        isSelected={selectedEndpointId === endpoint.id}
+                        onClick={() => handleSelectEndpoint(endpoint.id)}
+                        onDragStart={(e) => handleDragStart(e, endpoint.id)}
+                        onDragOver={(e) => handleDragOver(e, endpoint.id)}
+                        onDragLeave={handleDragLeave}
+                        onDrop={(e) => handleDrop(e, endpoint)}
+                        isDragging={draggedEndpointId === endpoint.id}
+                        isDragOver={dragOverEndpointId === endpoint.id}
+                      />
+                    </motion.div>
                   ))}
                 </div>
               )}
             </div>
           </ScrollArea>
-        </div>
+        </motion.div>
 
         {/* Editor Area */}
-        <div className="flex-1 overflow-y-auto bg-background">
+        <motion.div 
+          className={cn(
+            "flex-1 overflow-y-auto bg-background transition-all duration-500",
+            showConsole && "pr-[432px]"
+          )}
+        >
           {selectedEndpoint ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3 }}
-              className="max-w-4xl mx-auto p-8"
-            >
+            <div className="max-w-4xl mx-auto p-8">
               <EndpointEditor 
-                key={selectedEndpoint.id} // Force re-render on switch
                 endpoint={selectedEndpoint} 
                 projectId={projectId}
                 project={project}
                 onUnsavedChanges={setHasUnsavedChanges}
+                testResult={null}
               />
-            </motion.div>
+            </div>
           ) : (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.3 }}
-              className="h-full flex flex-col items-center justify-center text-muted-foreground p-8 text-center"
-            >
+            <div className="h-full flex flex-col items-center justify-center text-muted-foreground p-8 text-center">
               <div className="w-16 h-16 bg-muted/50 rounded-full flex items-center justify-center mb-6">
                 <Zap className="h-8 w-8 text-primary/40" />
               </div>
@@ -331,9 +346,32 @@ export default function EmulatorPage() {
               <Button variant="outline" className="mt-8" onClick={handleCreateEndpoint}>
                 {t('create_first_endpoint', language)}
               </Button>
-            </motion.div>
+            </div>
           )}
-        </div>
+        </motion.div>
+
+        {/* API Console - Right Sidebar */}
+        {project && (
+          <motion.div
+            className={cn(
+              "border-l overflow-hidden bg-muted/20 flex flex-col w-[432px] h-full fixed right-0 top-16",
+              !showConsole && "pointer-events-none"
+            )}
+            initial={false}
+            animate={{ 
+              opacity: showConsole ? 1 : 0,
+              x: showConsole ? 0 : 432
+            }}
+            transition={{ duration: 0.5, ease: "easeInOut" }}
+          >
+            <ApiConsole 
+              projectToken={project.token} 
+              isOpen={showConsole} 
+              onClose={() => setShowConsole(false)} 
+            />
+          </motion.div>
+        )}
+        </motion.div>
 
         {/* Unsaved Changes Dialog */}
         <AlertDialog open={showUnsavedDialog} onOpenChange={setShowUnsavedDialog}>
@@ -360,7 +398,7 @@ export default function EmulatorPage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </div>
+      </motion.div>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { User } from '@shared/schema';
+import { getApiUrl } from '@/lib/api';
 
 interface AuthState {
   user: User | null;
@@ -25,7 +26,7 @@ export const useAuth = create<AuthState>((set) => {
     login: async (login: string, password: string) => {
       set({ isLoading: true });
       try {
-        const response = await fetch('http://localhost:3000/login', {
+        const response = await fetch(`${getApiUrl()}/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ login, password }),
@@ -54,7 +55,7 @@ export const useAuth = create<AuthState>((set) => {
     register: async (login: string, name: string, password: string) => {
       set({ isLoading: true });
       try {
-        const response = await fetch('http://localhost:3000/register', {
+        const response = await fetch(`${getApiUrl()}/register`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ login, name, password }),

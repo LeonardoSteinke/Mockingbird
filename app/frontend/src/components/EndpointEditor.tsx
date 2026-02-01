@@ -5,6 +5,7 @@ import { insertEndpointSchema, InsertEndpoint, Endpoint, Project } from "@shared
 import { useUpdateEndpoint, useDeleteEndpoint } from "@/hooks/use-endpoints";
 import { useLanguage, t, translations } from "@/hooks/use-language";
 import { cn } from "@/lib/utils";
+import { getApiUrl } from "@/lib/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,13 +31,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Save, Trash2, Copy, Play, Plus, X, Circle } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { useAuth } from "@/hooks/use-auth";
@@ -47,6 +41,7 @@ interface EndpointEditorProps {
   projectId: number;
   project?: Project;
   onUnsavedChanges?: (hasChanges: boolean) => void;
+  testResult?: any;
 }
 
 const STATUS_CODES = [
@@ -76,7 +71,6 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
   const deleteEndpoint = useDeleteEndpoint();
   const [testLoading, setTestLoading] = useState(false);
   const [testResponse, setTestResponse] = useState<any>(null);
-  const [showTestResponse, setShowTestResponse] = useState(false);
   const [selectedResponseStatusCode, setSelectedResponseStatusCode] = useState<number>(endpoint.statusCode || 200);
   const [responses, setResponses] = useState<ResponseTemplate[]>(() => {
     if (endpoint.responses && endpoint.responses.length > 0) {
@@ -88,13 +82,23 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
     return [{ statusCode: endpoint.statusCode || 200, responseBody: endpoint.responseBody || "{}" }];
   });
   const [isDirty, setIsDirty] = useState(false);
+  const [activeTab, setActiveTab] = useState<'config' | 'auth' | 'response'>('config');
+  const tabIndex = activeTab === 'config' ? 0 : activeTab === 'auth' ? 1 : 2;
+
+  // Ensure path always starts with /api
+  const ensureApiPrefix = (path: string) => {
+    if (!path.startsWith('/api')) {
+      return '/api' + (path.startsWith('/') ? path : '/' + path);
+    }
+    return path;
+  };
 
   const form = useForm<InsertEndpoint>({
     resolver: zodResolver(insertEndpointSchema),
     defaultValues: {
       name: endpoint.name || "",
       method: endpoint.method,
-      path: endpoint.path,
+      path: ensureApiPrefix(endpoint.path),
       statusCode: endpoint.statusCode || 200,
       delay: endpoint.delay || 0,
       authType: endpoint.authType || "none",
@@ -121,7 +125,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
     form.reset({
       name: endpoint.name || "",
       method: endpoint.method,
-      path: endpoint.path,
+      path: ensureApiPrefix(endpoint.path),
       statusCode: endpoint.statusCode || 200,
       delay: endpoint.delay || 0,
       authType: endpoint.authType || "none",
@@ -222,7 +226,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
         return;
       }
       
-      const baseUrl = window.location.origin.replace(':5174', ':3000').replace(':5173', ':3000');
+      const baseUrl = getApiUrl();
       const mockUrl = `${baseUrl}/mock/${token}${path}`;
       
       // Add delay before sending request
@@ -230,10 +234,15 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
         await new Promise(resolve => setTimeout(resolve, delay));
       }
       
+      // Start timing after delay (measure only actual request time)
+      const requestStartTime = Date.now();
+      
       const res = await fetch(mockUrl, {
         method: method || "GET",
         headers,
       });
+      
+      const responseTime = Date.now() - requestStartTime;
       
       let data: any = null;
       const contentType = res.headers.get('content-type');
@@ -253,14 +262,13 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
         statusText: res.statusText,
         data,
         headers: Object.fromEntries(res.headers.entries()),
+        responseTime,
       });
-      setShowTestResponse(true);
     } catch (error) {
       console.error('Test endpoint error:', error);
       setTestResponse({
         error: error instanceof Error ? error.message : t('test_failed', language),
       });
-      setShowTestResponse(true);
     } finally {
       setTestLoading(false);
     }
@@ -279,7 +287,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
       return;
     }
     
-    const baseUrl = window.location.origin.replace(':5174', ':3000');
+    const baseUrl = getApiUrl();
     const url = `${baseUrl}/mock/${token}${path}`;
     navigator.clipboard.writeText(url);
     toast({
@@ -401,22 +409,30 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
         </div>
       </div>
 
-      <Tabs defaultValue="config" className="w-full flex-1 flex flex-col">
-        <TabsList className="grid w-full grid-cols-3">
+      <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as typeof activeTab)} className="w-full flex-1 flex flex-col">
+        <TabsList className="relative grid w-full grid-cols-3">
+          <motion.div
+            className="absolute inset-y-1 left-1 rounded-md bg-muted/70 dark:bg-muted/40"
+            style={{ width: 'calc((100% - 0.5rem) / 3)' }}
+            animate={{ x: `calc(100% * ${tabIndex})` }}
+            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+          />
           <TabsTrigger value="config">{t('configuration', language)}</TabsTrigger>
           <TabsTrigger value="auth">{t('authentication', language)}</TabsTrigger>
           <TabsTrigger value="response">{t('responses', language)}</TabsTrigger>
         </TabsList>
 
-        {/* Configuration Tab */}
-        <TabsContent value="config" className="flex-1 overflow-y-auto pb-12" asChild>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <form className="space-y-6">
+        {activeTab === 'config' && (
+          <TabsContent value="config" className="flex-1 overflow-y-auto pb-12">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key="config"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+              >
+                <form className="space-y-6">
             <Card className="border-border/60 shadow-sm">
               <CardHeader className="pb-4">
                 <CardTitle className="text-base font-medium">{t('request_configuration', language)}</CardTitle>
@@ -430,25 +446,18 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
                       placeholder={t('get_users_list', language)} 
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label>{t('endpoint_path', language)}</Label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2.5 text-muted-foreground font-mono text-sm">/api</span>
-                      <Input 
-                        {...form.register("path", {
-                          onChange: (e) => {
-                            let value = e.target.value;
-                            // Ensure /api prefix is included in the actual path value
-                            if (!value.startsWith('/api/')) {
-                              value = '/api' + (value.startsWith('/') ? value : '/' + value);
-                            }
-                            form.setValue("path", value);
-                          }
-                        })}
-                        className="pl-12 font-mono text-sm" 
-                        placeholder="/users" 
-                      />
-                    </div>
+                  <div className="space-y-2 col-span-2">
+                    <Label>{t('response_delay', language)}</Label>
+                    <Input 
+                      type="number" 
+                      min="0"
+                      {...form.register("delay", { valueAsNumber: true })} 
+                      className="font-mono"
+                      placeholder="0"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t('response_delay_desc', language)}
+                    </p>
                   </div>
                 </div>
 
@@ -471,18 +480,29 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2 col-span-2">
-                    <Label>{t('response_delay', language)}</Label>
-                    <Input 
-                      type="number" 
-                      min="0"
-                      {...form.register("delay", { valueAsNumber: true })} 
-                      className="font-mono"
-                      placeholder="0"
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t('response_delay_desc', language)}
-                    </p>
+                  <div className="space-y-2">
+                    <Label>{t('endpoint_path', language)}</Label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-2.5 text-muted-foreground font-mono text-sm">/api</span>
+                      <Input 
+                        value={form.watch("path")?.replace(/^\/api/, '') || ''}
+                        onChange={(e) => {
+                          let value = e.target.value;
+                          // Remove /api if user typed it
+                          if (value.startsWith('/api')) {
+                            value = value.substring(4);
+                          }
+                          // Ensure leading slash
+                          if (!value.startsWith('/')) {
+                            value = '/' + value;
+                          }
+                          // Set the full path with /api prefix
+                          form.setValue("path", '/api' + value);
+                        }}
+                        className="pl-12 font-mono text-sm" 
+                        placeholder="/users" 
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -551,18 +571,22 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
               </CardContent>
             </Card>
           </form>
-          </motion.div>
-        </TabsContent>
+              </motion.div>
+            </AnimatePresence>
+          </TabsContent>
+        )}
 
-        {/* Authentication Tab */}
-        <TabsContent value="auth" className="flex-1 overflow-y-auto pb-12" asChild>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <Card className="border-border/60 shadow-sm">
+        {activeTab === 'auth' && (
+          <TabsContent value="auth" className="flex-1 overflow-y-auto pb-12">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key="auth"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+              >
+                <Card className="border-border/60 shadow-sm">
             <CardHeader className="pb-4">
               <CardTitle className="text-base font-medium">{t('authentication', language)}</CardTitle>
               <CardDescription>{t('update_project', language)}</CardDescription>
@@ -614,18 +638,21 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
               )}
             </CardContent>
           </Card>
-          </motion.div>
-        </TabsContent>
+              </motion.div>
+            </AnimatePresence>
+          </TabsContent>
+        )}
 
-        {/* Responses Tab */}
-        <TabsContent value="response" className="flex-1 flex flex-col pb-12 gap-4" asChild>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="flex-1 flex flex-col gap-4"
-          >
+        {activeTab === 'response' && (
+          <TabsContent value="response" className="flex-1 flex flex-col pb-12 gap-4">
+            <AnimatePresence mode="wait">
+              <motion.div
+                key="response"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+              >
             {/* Add Response Selector */}
             <Card className="border-border/60 shadow-sm">
             <CardHeader className="pb-4">
@@ -770,99 +797,11 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
               )}
             </CardContent>
           </Card>
-          </motion.div>
-        </TabsContent>
+              </motion.div>
+            </AnimatePresence>
+          </TabsContent>
+        )}
       </Tabs>
-
-      {/* Test Response Dialog */}
-      <Dialog open={showTestResponse} onOpenChange={setShowTestResponse}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{t('test_response', language)}</DialogTitle>
-            <DialogDescription>
-              {testResponse?.error ? (
-                <span className="text-destructive">{testResponse.error}</span>
-              ) : (
-                <span className="flex items-center gap-2">
-                  <Circle className={cn(
-                    "h-2 w-2 rounded-full",
-                    (testResponse?.status || 200) >= 400 ? "bg-destructive" : "bg-green-500"
-                  )} />
-                  {testResponse?.status} {testResponse?.statusText}
-                </span>
-              )}
-            </DialogDescription>
-          </DialogHeader>
-
-          {!testResponse?.error && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                    {t('status_code', language)}
-                  </Label>
-                  <div className={cn(
-                    "p-3 rounded-lg font-mono font-bold text-lg",
-                    (testResponse?.status || 200) >= 400 
-                      ? "bg-destructive/10 text-destructive" 
-                      : "bg-green-500/10 text-green-600"
-                  )}>
-                    {testResponse?.status}
-                  </div>
-                </div>
-                <div>
-                  <Label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                    {t('response_time', language)}
-                  </Label>
-                  <div className="p-3 rounded-lg bg-muted text-sm font-mono">
-                    {testResponse?.headers?.['content-length'] ? `${testResponse.headers['content-length']} bytes` : 'N/A'}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <Label className="text-xs font-semibold text-muted-foreground mb-2 block">
-                  {t('payload', language)}
-                </Label>
-                <pre className="p-3 rounded-lg bg-muted overflow-x-auto max-h-[400px] overflow-y-auto text-xs leading-relaxed whitespace-pre-wrap break-words">
-                  {typeof testResponse?.data === 'string'
-                    ? testResponse.data
-                    : JSON.stringify(testResponse?.data, null, 2)
-                  }
-                </pre>
-              </div>
-
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    const payload = typeof testResponse?.data === 'string'
-                      ? testResponse.data
-                      : JSON.stringify(testResponse?.data, null, 2);
-                    navigator.clipboard.writeText(payload);
-                    toast({
-                      title: t('copied', language),
-                      description: t('payload_copied', language),
-                    });
-                  }}
-                >
-                  <Copy className="h-4 w-4 mr-2" />
-                  {t('copy_payload', language)}
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowTestResponse(false)}
-                  className="ml-auto"
-                >
-                  {t('close', language)}
-                </Button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
