@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useAuth } from './use-auth';
+import { getApiUrl } from '@/lib/api';
 
 interface UpdateProfileInput {
   name?: string;
@@ -12,7 +13,7 @@ export function useUpdateProfile() {
 
   return useMutation({
     mutationFn: async (data: UpdateProfileInput) => {
-      const res = await fetch('http://localhost:3000/profile', {
+      const res = await fetch(`${getApiUrl()}/profile`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',

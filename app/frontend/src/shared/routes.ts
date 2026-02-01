@@ -1,4 +1,6 @@
-const API_BASE = 'http://localhost:3000';
+import { getApiUrl } from '@/lib/api';
+
+const API_BASE = getApiUrl();
 
 export function buildUrl(path: string, params?: Record<string, any>): string {
   if (!params) return API_BASE + path;
