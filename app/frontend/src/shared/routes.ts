@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:3000';
+const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
 export function buildUrl(path: string, params?: Record<string, any>): string {
   if (!params) return API_BASE + path;

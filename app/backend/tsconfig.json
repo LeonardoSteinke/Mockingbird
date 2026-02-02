@@ -41,5 +41,5 @@
     "moduleDetection": "force",
     "skipLibCheck": true,
   },
-  "exclude": ["**/*.test.ts", "**/*.spec.ts", "prisma.config.ts"]
+  "exclude": ["**/*.test.ts", "**/*.spec.ts", "prisma.config.ts", "src/server-broken.ts", "src/test-prisma.ts", "src/test.ts"]
 }
