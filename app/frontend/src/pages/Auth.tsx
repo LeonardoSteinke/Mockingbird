@@ -6,8 +6,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Terminal } from "lucide-react";
 import { motion } from "framer-motion";
+import { useTheme } from "@/hooks/use-theme";
 
 export default function AuthPage() {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -48,12 +48,11 @@ export default function AuthPage() {
         className="w-full max-w-md"
       >
         <div className="flex justify-center mb-8">
-          <div className="flex items-center gap-3 text-primary">
-            <div className="p-3 bg-primary/10 rounded-xl">
-              <Terminal className="h-8 w-8" />
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Mockingbird</h1>
-          </div>
+          <img
+            src="/images/mockingbird-logo.svg"
+            alt="Mockingbird"
+            className={`h-24 w-auto ${useTheme().theme === "dark" ? "invert" : ""}`}
+          />
         </div>
 
         <Card className="border-border/50 shadow-xl shadow-black/5">

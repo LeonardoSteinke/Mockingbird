@@ -10,13 +10,13 @@ import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { 
   FolderGit2, 
-  Terminal, 
   ArrowRight, 
   LogOut, 
   Activity,
   Clock,
   ShieldAlert
 } from "lucide-react";
+import { useTheme } from "@/hooks/use-theme";
 
 export default function ProjectsPage() {
   const { user, logout } = useAuth();
@@ -50,10 +50,12 @@ export default function ProjectsPage() {
       <header className="border-b bg-background/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-primary/10 rounded-lg text-primary">
-              <Terminal className="h-5 w-5" />
-            </div>
-            <h1 className="font-bold text-lg tracking-tight">Mockingbird</h1>
+            <img
+              src="/images/mockingbird-logo.svg"
+              alt="Mockingbird"
+                className={`h-12 w-auto ${useTheme().theme === "dark" ? "invert" : ""}`}
+                        
+            />
           </div>
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">{t('logged_in_as', language)} <span className="text-foreground font-medium">{user.name}</span></span>

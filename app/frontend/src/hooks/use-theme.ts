@@ -12,8 +12,15 @@ const getInitialTheme = (): ThemeMode => {
   return prefersDark ? "dark" : "light";
 };
 
+const hasStoredPreference = (): boolean => {
+  if (typeof window === "undefined") return false;
+  const stored = localStorage.getItem(STORAGE_KEY);
+  return stored === "light" || stored === "dark";
+};
+
 export const useTheme = () => {
   const [theme, setThemeState] = useState<ThemeMode>(getInitialTheme);
+  const [isUserPreference, setIsUserPreference] = useState<boolean>(hasStoredPreference);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -23,10 +30,26 @@ export const useTheme = () => {
     } else {
       root.classList.remove("dark");
     }
-    localStorage.setItem(STORAGE_KEY, theme);
-  }, [theme]);
+    if (isUserPreference) {
+      localStorage.setItem(STORAGE_KEY, theme);
+    }
+  }, [theme, isUserPreference]);
 
-  const setTheme = (value: ThemeMode) => setThemeState(value);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (isUserPreference) return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleChange = (event: MediaQueryListEvent) => {
+      setThemeState(event.matches ? "dark" : "light");
+    };
+    media.addEventListener?.("change", handleChange);
+    return () => media.removeEventListener?.("change", handleChange);
+  }, [isUserPreference]);
+
+  const setTheme = (value: ThemeMode) => {
+    setIsUserPreference(true);
+    setThemeState(value);
+  };
   const toggleTheme = () => setThemeState((prev) => (prev === "dark" ? "light" : "dark"));
 
   return { theme, setTheme, toggleTheme };
