@@ -114,26 +114,26 @@ export function ApiConsole({ projectToken, isOpen, onClose }: ApiConsoleProps) {
   const getMethodColor = (method: string) => {
     switch (method) {
       case 'GET':
-        return 'bg-blue-500';
+        return 'bg-blue-500 text-white dark:bg-blue-600';
       case 'POST':
-        return 'bg-green-500';
+        return 'bg-green-600 text-white dark:bg-green-600';
       case 'PUT':
-        return 'bg-yellow-500';
+        return 'bg-yellow-600 text-white dark:bg-yellow-600';
       case 'DELETE':
-        return 'bg-red-500';
+        return 'bg-red-600 text-white dark:bg-red-600';
       case 'PATCH':
-        return 'bg-purple-500';
+        return 'bg-purple-600 text-white dark:bg-purple-600';
       default:
-        return 'bg-gray-500';
+        return 'bg-gray-600 text-white dark:bg-gray-600';
     }
   };
 
   const getStatusColor = (statusCode: number) => {
-    if (statusCode >= 200 && statusCode < 300) return 'text-green-600';
-    if (statusCode >= 300 && statusCode < 400) return 'text-blue-600';
-    if (statusCode >= 400 && statusCode < 500) return 'text-yellow-600';
-    if (statusCode >= 500) return 'text-red-600';
-    return 'text-gray-600';
+    if (statusCode >= 200 && statusCode < 300) return 'text-green-600 dark:text-green-400';
+    if (statusCode >= 300 && statusCode < 400) return 'text-blue-600 dark:text-blue-400';
+    if (statusCode >= 400 && statusCode < 500) return 'text-yellow-600 dark:text-yellow-400';
+    if (statusCode >= 500) return 'text-red-600 dark:text-red-400';
+    return 'text-gray-600 dark:text-gray-400';
   };
 
   if (!isOpen) return null;
@@ -191,7 +191,7 @@ export function ApiConsole({ projectToken, isOpen, onClose }: ApiConsoleProps) {
                   }}
                 >
                   <div className="flex items-center gap-2 min-w-[140px]">
-                    <Badge className={cn("text-white font-bold px-2 py-0.5", getMethodColor(log.method))}>
+                    <Badge className={cn("font-bold px-2 py-0.5", getMethodColor(log.method))}>
                       {log.method}
                     </Badge>
                     <span className={cn("font-bold", getStatusColor(log.statusCode))}>
@@ -220,7 +220,7 @@ export function ApiConsole({ projectToken, isOpen, onClose }: ApiConsoleProps) {
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-3">
-              <Badge className={cn("text-white font-bold px-2 py-1", getMethodColor(selectedLog?.method || "GET"))}>
+              <Badge className={cn("font-bold px-2 py-1", getMethodColor(selectedLog?.method || "GET"))}>
                 {selectedLog?.method}
               </Badge>
               <span className="font-mono text-base">{selectedLog?.path}</span>

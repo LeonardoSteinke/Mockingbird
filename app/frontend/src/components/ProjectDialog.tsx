@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLanguage, t } from '@/hooks/use-language';
 import { useUpdateProject, useDeleteProject } from '@/hooks/use-project';
@@ -41,6 +41,8 @@ export function ProjectDialog({ project }: ProjectDialogProps) {
   const updateProject = useUpdateProject();
   const deleteProject = useDeleteProject();
   const [isOpen, setIsOpen] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteCountdown, setDeleteCountdown] = useState(5);
   const [, setLocation] = useLocation();
 
   const form = useForm({
@@ -87,6 +89,15 @@ export function ProjectDialog({ project }: ProjectDialogProps) {
     });
   };
 
+  useEffect(() => {
+    if (!deleteDialogOpen) return;
+    setDeleteCountdown(5);
+    const timer = setInterval(() => {
+      setDeleteCountdown((current) => (current > 0 ? current - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [deleteDialogOpen]);
+
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
@@ -95,7 +106,7 @@ export function ProjectDialog({ project }: ProjectDialogProps) {
           {t('settings', language)}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
+      <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
           <DialogTitle>{t('project_settings', language)}</DialogTitle>
           <DialogDescription>
@@ -113,8 +124,8 @@ export function ProjectDialog({ project }: ProjectDialogProps) {
                 <Label htmlFor="name">{t('project_name', language)}</Label>
                 <Input
                   id="name"
-                  placeholder="My API Project"
-                  {...form.register('name', { required: 'Project name is required' })}
+                   placeholder={t('project_name_placeholder', language)}
+                   {...form.register('name', { required: t('project_name_required', language) })}
                 />
               </div>
 
@@ -122,7 +133,7 @@ export function ProjectDialog({ project }: ProjectDialogProps) {
                 <Label htmlFor="description">{t('project_description', language)}</Label>
                 <Textarea
                   id="description"
-                  placeholder="Describe what this project is for..."
+                   placeholder={t('project_description_placeholder', language)}
                   className="resize-none"
                   rows={3}
                   {...form.register('description')}
@@ -134,7 +145,37 @@ export function ProjectDialog({ project }: ProjectDialogProps) {
             </CardContent>
           </Card>
 
-          <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-4">
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+              <AlertDialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="gap-2"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {t('delete_project', language)}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="sm:max-w-[500px]">
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t('delete_project_confirm', language)}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {t('delete_project_warning', language)}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="flex gap-2 justify-end">
+                  <AlertDialogCancel>{t('cancel', language)}</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={handleDelete}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    disabled={deleteCountdown > 0}
+                  >
+                    {deleteCountdown > 0 ? `${t('delete', language)} (${deleteCountdown})` : t('delete', language)}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
@@ -150,37 +191,6 @@ export function ProjectDialog({ project }: ProjectDialogProps) {
                 {updateProject.isPending ? t('saving', language) : t('save_changes', language)}
               </Button>
             </div>
-
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  className="gap-2 w-full"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  {t('delete_project', language)}
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>{t('delete_project_confirm', language)}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t('delete_project_warning', language)}
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>{t('cancel', language)}</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={handleDelete}
-                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  >
-                    {t('delete', language)}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
           </div>
         </form>
       </DialogContent>

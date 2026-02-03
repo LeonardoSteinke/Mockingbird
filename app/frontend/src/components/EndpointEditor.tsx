@@ -83,6 +83,8 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
   });
   const [isDirty, setIsDirty] = useState(false);
   const [activeTab, setActiveTab] = useState<'config' | 'auth' | 'response'>('config');
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteCountdown, setDeleteCountdown] = useState(5);
   const tabIndex = activeTab === 'config' ? 0 : activeTab === 'auth' ? 1 : 2;
 
   // Ensure path always starts with /api
@@ -92,6 +94,15 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
     }
     return path;
   };
+
+  useEffect(() => {
+    if (!deleteDialogOpen) return;
+    setDeleteCountdown(5);
+    const timer = setInterval(() => {
+      setDeleteCountdown((current) => (current > 0 ? current - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [deleteDialogOpen]);
 
   const form = useForm<InsertEndpoint>({
     defaultValues: {
@@ -379,7 +390,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
               {t('test', language)}
             </>
           </Button>
-          <AlertDialog>
+          <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive">
                 <Trash2 className="h-4 w-4" />
@@ -397,8 +408,9 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
                 <AlertDialogAction
                   onClick={handleDelete}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  disabled={deleteCountdown > 0}
                 >
-                  {t('delete', language)}
+                  {deleteCountdown > 0 ? `${t('delete', language)} (${deleteCountdown})` : t('delete', language)}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -480,7 +492,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
                               <SelectItem value="GET">GET</SelectItem>
                               <SelectItem value="POST">POST</SelectItem>
                               <SelectItem value="PUT">PUT</SelectItem>
-                              <SelectItem value="DELETE">{t('delete', language)}</SelectItem>
+                              <SelectItem value="DELETE">DELETE</SelectItem>
                               <SelectItem value="PATCH">PATCH</SelectItem>
                             </SelectContent>
                           </Select>
@@ -706,7 +718,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
                             <button
                               onClick={() => setActiveResponse(resp.statusCode)}
                               className={`w-full p-2 rounded-lg border transition-colors text-sm font-mono flex flex-col items-center gap-1 relative ${isActive
-                                  ? "border-emerald-500 bg-emerald-500/10 text-emerald-700"
+                                  ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                                   : isSelected
                                     ? "border-primary bg-primary/10 text-primary"
                                     : "border-border hover:border-primary/50"
@@ -774,6 +786,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
                         value={currentResponse?.responseBody || "{}"}
                         onChange={(e) => updateResponseBody(selectedResponseStatusCode, e.target.value)}
                         className="font-mono text-xs min-h-[250px] leading-relaxed flex-1"
+                        placeholder='{"key": "value"}'
                         spellCheck={false}
                       />
                     </div>
@@ -788,7 +801,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
                             <>
                               <div className="flex items-center gap-2">
                                 <span className="text-muted-foreground">{t('status', language)}:</span>
-                                <span className={testResponse.status >= 400 ? "text-destructive" : "text-emerald-500"}>
+                                <span className={testResponse.status >= 400 ? "text-destructive" : "text-emerald-500 dark:text-emerald-400"}>
                                   {testResponse.status} {testResponse.statusText}
                                 </span>
                               </div>

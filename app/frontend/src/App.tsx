@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
+import { useClearCacheOnAuthChange } from "@/hooks/use-clear-cache-on-auth";
 import AuthPage from "@/pages/Auth";
 import ProjectsPage from "@/pages/Projects";
 import EmulatorPage from "@/pages/Emulator";
@@ -30,14 +31,21 @@ function Router() {
   );
 }
 
-function App() {
+function AppContent() {
   useTheme();
+  useClearCacheOnAuthChange();
+  return (
+    <TooltipProvider>
+      <Toaster />
+      <Router />
+    </TooltipProvider>
+  );
+}
+
+function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Toaster />
-        <Router />
-      </TooltipProvider>
+      <AppContent />
     </QueryClientProvider>
   );
 }
