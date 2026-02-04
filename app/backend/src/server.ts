@@ -248,7 +248,7 @@ async function startServer() {
   // Criar endpoint
   app.post('/projects/:projectId/endpoints', authenticate, async (req: any, res) => {
     const { projectId } = req.params;
-    const { path, method, name, authType, authValue, statusCode, delay, headers, responseBody, responses, activeResponseStatusCode } = req.body;
+    const { path, method, name, authType, authValue, statusCode, delay, headers, responseBody, responses, activeResponseStatusCode, skipDuplicateCheck } = req.body;
     
     // Validate delay is a non-negative number
     if (delay !== undefined && (typeof delay !== 'number' || delay < 0)) {
@@ -261,18 +261,20 @@ async function startServer() {
       });
       if (!project) return res.status(404).json({ error: 'Project not found' });
   
-      // Check if an endpoint with the same method and path already exists
-      const existingEndpoint = await prisma.endpoint.findFirst({
-        where: {
-          projectId: Number(projectId),
-          method: method || 'GET',
-          path,
-        },
-      });
-      if (existingEndpoint) {
-        return res.status(409).json({ 
-          error: 'An endpoint with this method and path already exists in this project' 
+      // Check if an endpoint with the same method and path already exists (skip if duplicating)
+      if (!skipDuplicateCheck) {
+        const existingEndpoint = await prisma.endpoint.findFirst({
+          where: {
+            projectId: Number(projectId),
+            method: method || 'GET',
+            path,
+          },
         });
+        if (existingEndpoint) {
+          return res.status(409).json({ 
+            error: 'An endpoint with this method and path already exists in this project' 
+          });
+        }
       }
 
       // Get the current max order value

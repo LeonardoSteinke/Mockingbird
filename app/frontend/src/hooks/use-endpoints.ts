@@ -3,6 +3,7 @@ import { api, buildUrl } from "@shared/routes";
 import { InsertEndpoint } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
+import { useLanguage, t } from "@/hooks/use-language";
 
 export function useEndpoints(projectId: number) {
   const { token } = useAuth();
@@ -25,16 +26,22 @@ export function useEndpoints(projectId: number) {
 
 export function useCreateEndpoint() {
   const { token } = useAuth();
+  const { language } = useLanguage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ projectId, ...data }: InsertEndpoint & { projectId: number }) => {
+    mutationFn: async ({ projectId, skipDuplicateCheck, ...data }: InsertEndpoint & { projectId: number; skipDuplicateCheck?: boolean }) => {
       const url = buildUrl(api.endpoints.create.path, { projectId });
       // Clean up empty headers
       const cleanedData = {
         ...data,
         headers: data.headers || {},
+      };
+      
+      const bodyData = {
+        ...cleanedData,
+        ...(skipDuplicateCheck && { skipDuplicateCheck: true }),
       };
       
       const res = await fetch(url, {
@@ -43,7 +50,7 @@ export function useCreateEndpoint() {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`,
         },
-        body: JSON.stringify(cleanedData),
+        body: JSON.stringify(bodyData),
       });
       
       if (!res.ok) {
@@ -59,7 +66,7 @@ export function useCreateEndpoint() {
         queryKey: [listPath, variables.projectId] 
       });
       toast({
-        title: "Endpoint created",
+        title: t('endpoint_created', language),
         description: "New API endpoint is ready to mock.",
       });
     },
@@ -68,6 +75,7 @@ export function useCreateEndpoint() {
 
 export function useUpdateEndpoint() {
   const { token } = useAuth();
+  const { language } = useLanguage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -83,7 +91,11 @@ export function useUpdateEndpoint() {
         body: JSON.stringify(updates),
       });
       
-      if (!res.ok) throw new Error("Failed to update endpoint");
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        const errorMessage = errorData.error || "Failed to update endpoint";
+        throw new Error(errorMessage);
+      }
       return { ...api.endpoints.update.responses[200].parse(await res.json()), projectId };
     },
     onSuccess: (data, variables) => {
@@ -91,15 +103,33 @@ export function useUpdateEndpoint() {
         queryKey: [api.endpoints.list.path, variables.projectId] 
       });
       toast({
-        title: "Saved",
-        description: "Endpoint configuration updated.",
+        title: t('saved', language),
+        description: t('endpoint_configuration_updated', language),
+        variant: "success",
       });
+    },
+    onError: (error: any) => {
+      const errorMessage = error?.message || "Failed to update endpoint";
+      if (errorMessage.includes('409') || errorMessage.includes('already exists')) {
+        toast({
+          title: t('error', language),
+          description: t('endpoint_already_exists', language),
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: t('error', language),
+          description: errorMessage,
+          variant: "destructive",
+        });
+      }
     },
   });
 }
 
 export function useDeleteEndpoint() {
   const { token } = useAuth();
+  const { language } = useLanguage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -119,8 +149,9 @@ export function useDeleteEndpoint() {
         queryKey: [api.endpoints.list.path, variables.projectId] 
       });
       toast({
-        title: "Deleted",
-        description: "Endpoint removed successfully.",
+        title: t('endpoint_deleted_success', language),
+        description: t('endpoint_removed_successfully', language),
+        variant: "success",
       });
     },
   });
@@ -128,6 +159,7 @@ export function useDeleteEndpoint() {
 
 export function useDuplicateEndpoint() {
   const { token } = useAuth();
+  const { language } = useLanguage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -149,8 +181,9 @@ export function useDuplicateEndpoint() {
         queryKey: [api.endpoints.list.path, variables.projectId] 
       });
       toast({
-        title: "Endpoint duplicated",
-        description: "A copy of the endpoint has been created.",
+        title: t('endpoint_duplicated', language),
+        description: t('endpoint_copy_created', language),
+        variant: "success",
       });
     },
   });
