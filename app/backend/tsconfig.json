@@ -4,6 +4,7 @@
     // File Layout
     "rootDir": "./src",
     "outDir": "./dist",
+    "declarationDir": "./dist",
 
     // Environment Settings
     // See also https://aka.ms/tsconfig/module
@@ -41,5 +42,6 @@
     "moduleDetection": "force",
     "skipLibCheck": true,
   },
-  "exclude": ["**/*.test.ts", "**/*.spec.ts", "prisma.config.ts", "src/server-broken.ts", "src/test-prisma.ts", "src/test.ts"]
+  "include": ["src/**/*.ts"],
+  "exclude": ["**/*.test.ts", "**/*.spec.ts", "prisma.config.ts", "src/server-broken.ts", "src/test-prisma.ts", "src/test.ts", "src/**/*.js", "src/**/*.d.ts", "src/**/*.map"]
 }

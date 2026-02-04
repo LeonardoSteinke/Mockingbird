@@ -251,7 +251,7 @@ export function ProfileDialog() {
             </TabsContent>
           </Tabs>
 
-          <div className="flex gap-2">
+          <div className="flex justify-end gap-2">
             <Button
               type="button"
               variant="outline"

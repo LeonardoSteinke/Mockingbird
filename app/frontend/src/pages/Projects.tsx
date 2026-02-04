@@ -19,6 +19,7 @@ import {
 import { useTheme } from "@/hooks/use-theme";
 
 export default function ProjectsPage() {
+  const { theme } = useTheme();
   const { user, logout } = useAuth();
   const { language } = useLanguage();
   const { data: projects, isLoading } = useProjects();
@@ -53,8 +54,7 @@ export default function ProjectsPage() {
             <img
               src="/images/mockingbird-logo.svg"
               alt="Mockingbird"
-                className={`h-12 w-auto ${useTheme().theme === "dark" ? "invert" : ""}`}
-                        
+              className={theme === "dark" ? "h-12 w-auto invert" : "h-12 w-auto"}
             />
           </div>
           <div className="flex items-center gap-2">

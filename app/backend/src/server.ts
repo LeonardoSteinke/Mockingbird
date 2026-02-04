@@ -153,11 +153,12 @@ async function startServer() {
   
   // Criar projeto
   app.post('/projects', authenticate, async (req: any, res) => {
-    const { name } = req.body;
+    const { name, description } = req.body;
     try {
       const project = await prisma.project.create({
         data: {
           name,
+          description: description || null,
           token: uuidv4(),
           userId: req.user.id,
         },
@@ -192,6 +193,32 @@ async function startServer() {
     } catch (error) {
       console.error('Error updating project:', error);
       res.status(500).json({ error: 'Failed to update project' });
+    }
+  });
+
+  // Deletar projeto
+  app.delete('/projects/:projectId', authenticate, async (req: any, res) => {
+    const { projectId } = req.params;
+    try {
+      const project = await prisma.project.findFirst({
+        where: { id: Number(projectId), userId: req.user.id },
+      });
+      if (!project) return res.status(404).json({ error: 'Project not found' });
+
+      // Delete all endpoints associated with this project first
+      await prisma.endpoint.deleteMany({
+        where: { projectId: Number(projectId) },
+      });
+
+      // Delete the project
+      const deletedProject = await prisma.project.delete({
+        where: { id: Number(projectId) },
+      });
+
+      res.json(deletedProject);
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      res.status(500).json({ error: 'Failed to delete project' });
     }
   });
   
@@ -234,6 +261,20 @@ async function startServer() {
       });
       if (!project) return res.status(404).json({ error: 'Project not found' });
   
+      // Check if an endpoint with the same method and path already exists
+      const existingEndpoint = await prisma.endpoint.findFirst({
+        where: {
+          projectId: Number(projectId),
+          method: method || 'GET',
+          path,
+        },
+      });
+      if (existingEndpoint) {
+        return res.status(409).json({ 
+          error: 'An endpoint with this method and path already exists in this project' 
+        });
+      }
+
       // Get the current max order value
       const maxOrderEndpoint = await prisma.endpoint.findFirst({
         where: { projectId: Number(projectId) },
@@ -284,6 +325,23 @@ async function startServer() {
       });
       if (!project) return res.status(404).json({ error: 'Project not found' });
   
+      // Check if another endpoint with the same method and path already exists (excluding current endpoint)
+      const existingEndpoint = await prisma.endpoint.findFirst({
+        where: {
+          projectId: Number(projectId),
+          method: method || 'GET',
+          path,
+          NOT: {
+            id: Number(id),
+          },
+        },
+      });
+      if (existingEndpoint) {
+        return res.status(409).json({ 
+          error: 'An endpoint with this method and path already exists in this project' 
+        });
+      }
+
       // Delete existing responses
       await prisma.response.deleteMany({ where: { endpointId: Number(id) } });
       // Update endpoint and create new responses
@@ -310,6 +368,60 @@ async function startServer() {
     } catch (error) {
       console.error('Error updating endpoint:', error);
       res.status(500).json({ error: 'Failed to update endpoint' });
+    }
+  });
+  
+  // Duplicar endpoint
+  app.post('/projects/:projectId/endpoints/:id/duplicate', authenticate, async (req: any, res) => {
+    const { projectId, id } = req.params;
+    try {
+      const project = await prisma.project.findFirst({
+        where: { id: Number(projectId), userId: req.user.id },
+      });
+      if (!project) return res.status(404).json({ error: 'Project not found' });
+  
+      // Find the endpoint to duplicate
+      const originalEndpoint = await prisma.endpoint.findFirst({
+        where: { id: Number(id), projectId: Number(projectId) },
+        include: { responses: true },
+      });
+      if (!originalEndpoint) return res.status(404).json({ error: 'Endpoint not found' });
+  
+      // Get the current max order value
+      const maxOrderEndpoint = await prisma.endpoint.findFirst({
+        where: { projectId: Number(projectId) },
+        orderBy: { order: 'desc' },
+      });
+      const nextOrder = (maxOrderEndpoint?.order || 0) + 1;
+  
+      // Create a copy of the endpoint with a new name
+      const duplicatedEndpoint = await prisma.endpoint.create({
+        data: {
+          path: originalEndpoint.path,
+          method: originalEndpoint.method,
+          name: `${originalEndpoint.name} (Copy)`,
+          authType: originalEndpoint.authType,
+          authValue: originalEndpoint.authValue,
+          statusCode: originalEndpoint.statusCode,
+          delay: originalEndpoint.delay,
+          headers: originalEndpoint.headers,
+          responseBody: originalEndpoint.responseBody,
+          activeResponseStatusCode: originalEndpoint.activeResponseStatusCode,
+          order: nextOrder,
+          projectId: Number(projectId),
+          responses: {
+            create: originalEndpoint.responses.map(r => ({
+              statusCode: r.statusCode,
+              responseBody: r.responseBody,
+            })),
+          },
+        },
+        include: { responses: true },
+      });
+      res.json(duplicatedEndpoint);
+    } catch (error) {
+      console.error('Error duplicating endpoint:', error);
+      res.status(500).json({ error: 'Failed to duplicate endpoint' });
     }
   });
   

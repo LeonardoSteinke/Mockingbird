@@ -1,6 +1,17 @@
 import { Endpoint } from "@shared/schema";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { useLanguage, t } from "@/hooks/use-language";
+import { useTheme } from "@/hooks/use-theme";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
+import { MoreVertical, Copy, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface EndpointListItemProps {
   endpoint: Endpoint;
@@ -12,6 +23,8 @@ interface EndpointListItemProps {
   onDrop?: (e: React.DragEvent, endpoint: Endpoint) => void;
   isDragging?: boolean;
   isDragOver?: boolean;
+  onDuplicate?: (endpoint: Endpoint) => void;
+  onDelete?: (endpoint: Endpoint) => void;
 }
 
 export function EndpointListItem({ 
@@ -23,9 +36,28 @@ export function EndpointListItem({
   onDragLeave,
   onDrop,
   isDragging,
-  isDragOver
+  isDragOver,
+  onDuplicate,
+  onDelete,
 }: EndpointListItemProps) {
-  const methodClass = `method-${endpoint.method.toLowerCase()}`;
+  const { language } = useLanguage();
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  const methodClassesLight: Record<string, string> = {
+    get: "text-emerald-600 bg-emerald-50 border-emerald-200",
+    post: "text-blue-600 bg-blue-50 border-blue-200",
+    put: "text-amber-600 bg-amber-50 border-amber-200",
+    delete: "text-red-600 bg-red-50 border-red-200",
+    patch: "text-purple-600 bg-purple-50 border-purple-200",
+  };
+  const methodClassesDark: Record<string, string> = {
+    get: "text-emerald-400 bg-emerald-950/30 border-emerald-900",
+    post: "text-blue-400 bg-blue-950/30 border-blue-900",
+    put: "text-amber-400 bg-amber-950/30 border-amber-900",
+    delete: "text-red-400 bg-red-950/30 border-red-900",
+    patch: "text-purple-400 bg-purple-950/30 border-purple-900",
+  };
+  const methodClass = (isDark ? methodClassesDark : methodClassesLight)[endpoint.method.toLowerCase()] || (isDark ? "text-gray-400 bg-gray-950/30 border-gray-900" : "text-gray-600 bg-gray-50 border-gray-200");
 
   return (
     <div
@@ -63,17 +95,54 @@ export function EndpointListItem({
           )}>
             {endpoint.name}
           </p>
-          <span className={cn(
+            <span className={cn(
             "text-[10px] px-1.5 py-0.5 rounded font-mono ml-2",
-            (endpoint.activeResponseStatusCode || endpoint.statusCode || 200) >= 400 ? "text-red-500 bg-red-50 dark:bg-red-950/20" : "text-green-600 bg-green-50 dark:bg-green-950/20"
-          )}>
+            (endpoint.activeResponseStatusCode || endpoint.statusCode || 200) >= 400 
+              ? isDark ? "text-red-400 bg-red-950/20" : "text-red-500 bg-red-50"
+              : isDark ? "text-green-400 bg-green-950/20" : "text-green-600 bg-green-50"
+            )}>
             {endpoint.activeResponseStatusCode || endpoint.statusCode}
-          </span>
+            </span>
         </div>
         <p className="text-xs text-muted-foreground font-mono truncate mt-0.5 opacity-80 group-hover:opacity-100 transition-opacity">
           {endpoint.path}
         </p>
       </div>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+          >
+            <MoreVertical className="h-4 w-4" />
+            <span className="sr-only">Open menu</span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem
+            onClick={(e) => {
+              e.stopPropagation();
+              onDuplicate?.(endpoint);
+            }}
+          >
+            <Copy className="mr-2 h-4 w-4" />
+            <span>{t('duplicate', language)}</span>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={(e) => {
+              e.stopPropagation();
+              onDelete?.(endpoint);
+            }}
+            className="text-red-600 dark:text-red-400"
+          >
+            <Trash2 className="mr-2 h-4 w-4" />
+            <span>{t('delete', language)}</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }

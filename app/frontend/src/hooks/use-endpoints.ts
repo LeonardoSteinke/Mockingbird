@@ -46,7 +46,11 @@ export function useCreateEndpoint() {
         body: JSON.stringify(cleanedData),
       });
       
-      if (!res.ok) throw new Error("Failed to create endpoint");
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        const errorMessage = errorData.error || "Failed to create endpoint";
+        throw new Error(errorMessage);
+      }
       return api.endpoints.create.responses[201].parse(await res.json());
     },
     onSuccess: (_, variables) => {
@@ -117,6 +121,36 @@ export function useDeleteEndpoint() {
       toast({
         title: "Deleted",
         description: "Endpoint removed successfully.",
+      });
+    },
+  });
+}
+
+export function useDuplicateEndpoint() {
+  const { token } = useAuth();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+
+  return useMutation({
+    mutationFn: async ({ id, projectId }: { id: number; projectId: number }) => {
+      const url = `${buildUrl(api.endpoints.list.path, { projectId })}/${id}/duplicate`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+      });
+      if (!res.ok) throw new Error("Failed to duplicate endpoint");
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ 
+        queryKey: [api.endpoints.list.path, variables.projectId] 
+      });
+      toast({
+        title: "Endpoint duplicated",
+        description: "A copy of the endpoint has been created.",
       });
     },
   });

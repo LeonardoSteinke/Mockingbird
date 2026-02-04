@@ -3,10 +3,11 @@ import { useRoute, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage, t } from "@/hooks/use-language";
 import { useProjects } from "@/hooks/use-projects";
-import { useEndpoints, useCreateEndpoint, useReorderEndpoints } from "@/hooks/use-endpoints";
+import { useEndpoints, useCreateEndpoint, useReorderEndpoints, useDuplicateEndpoint, useDeleteEndpoint } from "@/hooks/use-endpoints";
 import { cn } from "@/lib/utils";
 import { EndpointEditor } from "@/components/EndpointEditor";
 import { EndpointListItem } from "@/components/EndpointListItem";
+import { CreateEndpointDialog } from "@/components/CreateEndpointDialog";
 import { ProfileDialog } from "@/components/ProfileDialog";
 import { ProjectDialog } from "@/components/ProjectDialog";
 import { LanguageSelector } from "@/components/LanguageSelector";
@@ -45,6 +46,8 @@ export default function EmulatorPage() {
   const { data: allProjects, isLoading: isProjectsLoading } = useProjects();
   const { data: endpoints, isLoading: isEndpointsLoading } = useEndpoints(projectId);
   const createEndpoint = useCreateEndpoint();
+  const duplicateEndpoint = useDuplicateEndpoint();
+  const deleteEndpoint = useDeleteEndpoint();
   const reorderEndpoints = useReorderEndpoints();
 
   // Get current project from the list
@@ -59,6 +62,14 @@ export default function EmulatorPage() {
   const [dragOverEndpointId, setDragOverEndpointId] = useState<number | null>(null);
   const [localEndpoints, setLocalEndpoints] = useState(endpoints);
   const [showConsole, setShowConsole] = useState(false);
+  const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [createDialogError, setCreateDialogError] = useState<string | undefined>();
+  const [showDuplicateDialog, setShowDuplicateDialog] = useState(false);
+  const [duplicateDialogError, setDuplicateDialogError] = useState<string | undefined>();
+  const [duplicateSourceEndpoint, setDuplicateSourceEndpoint] = useState<any | null>(null);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deleteCountdown, setDeleteCountdown] = useState(5);
+  const [endpointToDelete, setEndpointToDelete] = useState<any | null>(null);
 
   // Filter endpoints
   const filteredEndpoints = useMemo(() => {
@@ -73,13 +84,20 @@ export default function EmulatorPage() {
   }, [localEndpoints, search]);
 
   const selectedEndpoint = endpoints?.find(e => e.id === selectedEndpointId);
-
   // Handle creating new endpoint
   const handleCreateEndpoint = () => {
+    setCreateDialogError(undefined);
+    setShowCreateDialog(true);
+  };
+
+  const handleCreateEndpointFromDialog = (data: {
+    name: string;
+    method: string;
+    path: string;
+  }) => {
+    setCreateDialogError(undefined);
     createEndpoint.mutate({
-      name: "New Endpoint",
-      method: "GET",
-      path: "/api/new-endpoint",
+      ...data,
       projectId,
       statusCode: 200,
       delay: 0,
@@ -88,6 +106,17 @@ export default function EmulatorPage() {
     }, {
       onSuccess: (newEndpoint) => {
         setSelectedEndpointId(newEndpoint.id);
+        setShowCreateDialog(false);
+        setCreateDialogError(undefined);
+      },
+      onError: (error: any) => {
+        const errorMessage = error?.message || t('failed_to_create_endpoint', language);
+        // Try to extract more details from API response
+        if (errorMessage.includes('409') || errorMessage.includes('already exists')) {
+          setCreateDialogError(t('endpoint_already_exists', language));
+        } else {
+          setCreateDialogError(errorMessage);
+        }
       }
     });
   };
@@ -117,6 +146,15 @@ export default function EmulatorPage() {
       setLocalEndpoints(endpoints);
     }
   }, [endpoints]);
+
+  useEffect(() => {
+    if (!showDeleteDialog) return;
+    setDeleteCountdown(5);
+    const timer = setInterval(() => {
+      setDeleteCountdown((current) => (current > 0 ? current - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [showDeleteDialog]);
 
   // Handle drag and drop
   const handleDragStart = (e: React.DragEvent, endpointId: number) => {
@@ -173,6 +211,62 @@ export default function EmulatorPage() {
 
     setDraggedEndpointId(null);
     setDragOverEndpointId(null);
+  };
+
+  const handleDuplicateEndpoint = (endpoint: any) => {
+    // Open dialog with duplicated endpoint data instead of creating directly
+    setDuplicateSourceEndpoint(endpoint);
+    setDuplicateDialogError(undefined);
+    setShowDuplicateDialog(true);
+  };
+
+  const handleCreateDuplicateEndpoint = (data: {
+    name: string;
+    method: string;
+    path: string;
+  }) => {
+    if (!duplicateSourceEndpoint) return;
+    
+    setDuplicateDialogError(undefined);
+    createEndpoint.mutate({
+      ...duplicateSourceEndpoint,
+      ...data,
+      projectId,
+      id: undefined, // Remove ID to create new
+    }, {
+      onSuccess: (newEndpoint) => {
+        setSelectedEndpointId(newEndpoint.id);
+        setShowDuplicateDialog(false);
+        setDuplicateDialogError(undefined);
+        setDuplicateSourceEndpoint(null);
+      },
+      onError: (error: any) => {
+        const errorMessage = error?.message || t('failed_to_duplicate_endpoint', language);
+        if (errorMessage.includes('409') || errorMessage.includes('already exists')) {
+          setDuplicateDialogError(t('endpoint_already_exists', language));
+        } else {
+          setDuplicateDialogError(errorMessage);
+        }
+      }
+    });
+  };
+
+  const handleDeleteEndpoint = (endpoint: any) => {
+    setEndpointToDelete(endpoint);
+    setShowDeleteDialog(true);
+  };
+
+  const handleConfirmDeleteEndpoint = () => {
+    if (!endpointToDelete) return;
+    deleteEndpoint.mutate(
+      { id: endpointToDelete.id, projectId },
+      {
+        onSuccess: () => {
+          setShowDeleteDialog(false);
+          setEndpointToDelete(null);
+        },
+      }
+    );
   };
 
   if (!user) {
@@ -308,6 +402,8 @@ export default function EmulatorPage() {
                         onDrop={(e) => handleDrop(e, endpoint)}
                         isDragging={draggedEndpointId === endpoint.id}
                         isDragOver={dragOverEndpointId === endpoint.id}
+                        onDuplicate={handleDuplicateEndpoint}
+                        onDelete={handleDeleteEndpoint}
                       />
                     </motion.div>
                   ))}
@@ -398,6 +494,54 @@ export default function EmulatorPage() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+
+        {/* Delete Endpoint Dialog */}
+        <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('delete_endpoint_confirm', language)}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('delete_endpoint_warning', language)}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => {
+                setShowDeleteDialog(false);
+                setEndpointToDelete(null);
+              }}>
+                {t('cancel', language)}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleConfirmDeleteEndpoint}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                disabled={deleteCountdown > 0}
+              >
+                {deleteCountdown > 0 ? `${t('delete', language)} (${deleteCountdown})` : t('delete', language)}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <CreateEndpointDialog
+          open={showCreateDialog}
+          onOpenChange={setShowCreateDialog}
+          onCreate={handleCreateEndpointFromDialog}
+          isLoading={createEndpoint.isPending}
+          error={createDialogError}
+        />
+
+        <CreateEndpointDialog
+          open={showDuplicateDialog}
+          onOpenChange={setShowDuplicateDialog}
+          onCreate={handleCreateDuplicateEndpoint}
+          isLoading={createEndpoint.isPending}
+          error={duplicateDialogError}
+          initialData={duplicateSourceEndpoint ? {
+            name: `${duplicateSourceEndpoint.name} (copy)`,
+            method: duplicateSourceEndpoint.method,
+            path: duplicateSourceEndpoint.path,
+          } : undefined}
+        />
       </motion.div>
     </div>
   );
