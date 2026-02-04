@@ -10,6 +10,12 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { MoreVertical, Copy, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -60,89 +66,97 @@ export function EndpointListItem({
   const methodClass = (isDark ? methodClassesDark : methodClassesLight)[endpoint.method.toLowerCase()] || (isDark ? "text-gray-400 bg-gray-950/30 border-gray-900" : "text-gray-600 bg-gray-50 border-gray-200");
 
   return (
-    <div
-      data-draggable="true"
-      draggable
-      onDragStart={(e: any) => onDragStart?.(e, endpoint)}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={(e: any) => onDrop?.(e, endpoint)}
-      onClick={onClick}
-      className={cn(
-        "relative group flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all duration-200",
-        isDragging && "opacity-50 bg-muted/30 border-muted",
-        isDragOver && "border-primary/60 bg-primary/10 border-2",
-        isSelected 
-          ? "bg-primary/5 border-primary/20 shadow-sm" 
-          : "bg-card border-border/50 hover:bg-muted/50 hover:border-border"
-      )}
-    >
-      <Badge 
-        variant="outline" 
-        className={cn(
-          "w-16 justify-center font-bold text-[10px] tracking-wide uppercase shadow-sm", 
-          methodClass
-        )}
-      >
-        {endpoint.method}
-      </Badge>
-      
-      <div className="flex-1 min-w-0 overflow-hidden">
-        <div className="flex items-center justify-between">
-          <p className={cn(
-            "text-sm font-medium truncate transition-colors",
-            isSelected ? "text-primary font-semibold" : "text-foreground"
-          )}>
-            {endpoint.name}
-          </p>
-            <span className={cn(
-            "text-[10px] px-1.5 py-0.5 rounded font-mono ml-2",
-            (endpoint.activeResponseStatusCode || endpoint.statusCode || 200) >= 400 
-              ? isDark ? "text-red-400 bg-red-950/20" : "text-red-500 bg-red-50"
-              : isDark ? "text-green-400 bg-green-950/20" : "text-green-600 bg-green-50"
-            )}>
-            {endpoint.activeResponseStatusCode || endpoint.statusCode}
-            </span>
-        </div>
-        <p className="text-xs text-muted-foreground font-mono truncate mt-0.5 opacity-80 group-hover:opacity-100 transition-opacity">
-          {endpoint.path}
-        </p>
-      </div>
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div
+            data-draggable="true"
+            draggable
+            onDragStart={(e: any) => onDragStart?.(e, endpoint)}
+            onDragOver={onDragOver}
+            onDragLeave={onDragLeave}
+            onDrop={(e: any) => onDrop?.(e, endpoint)}
+            onClick={onClick}
+            className={cn(
+              "relative group flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all duration-200 h-16",
+              isDragging && "opacity-50 bg-muted/30 border-muted",
+              isDragOver && "border-primary/60 bg-primary/10 border-2",
+              isSelected 
+                ? "bg-primary/5 border-primary/20 shadow-sm" 
+                : "bg-card border-border/50 hover:bg-muted/50 hover:border-border"
+            )}
+          >
+            <Badge 
+              variant="outline" 
+              className={cn(
+                "w-16 justify-center font-bold text-[10px] tracking-wide uppercase shadow-sm flex-shrink-0", 
+                methodClass
+              )}
+            >
+              {endpoint.method}
+            </Badge>
+            
+            <div className="flex-1 min-w-0 overflow-hidden flex flex-col justify-center gap-1">
+              <p className={cn(
+                "text-sm font-medium line-clamp-2 transition-colors",
+                isSelected ? "text-primary font-semibold" : "text-foreground"
+              )}>
+                {endpoint.name}
+              </p>
+            </div>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
-          >
-            <MoreVertical className="h-4 w-4" />
-            <span className="sr-only">Open menu</span>
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
-          <DropdownMenuItem
-            onClick={(e) => {
-              e.stopPropagation();
-              onDuplicate?.(endpoint);
-            }}
-          >
-            <Copy className="mr-2 h-4 w-4" />
-            <span>{t('duplicate', language)}</span>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete?.(endpoint);
-            }}
-            className="text-red-600 dark:text-red-400"
-          >
-            <Trash2 className="mr-2 h-4 w-4" />
-            <span>{t('delete', language)}</span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
+            <span className={cn(
+              "text-[10px] px-1.5 py-0.5 rounded font-mono whitespace-nowrap flex-shrink-0",
+              (endpoint.activeResponseStatusCode || endpoint.statusCode || 200) >= 400 
+                ? isDark ? "text-red-400 bg-red-950/20" : "text-red-500 bg-red-50"
+                : isDark ? "text-green-400 bg-green-950/20" : "text-green-600 bg-green-50"
+              )}>
+              {endpoint.activeResponseStatusCode || endpoint.statusCode}
+            </span>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                >
+                  <MoreVertical className="h-4 w-4" />
+                  <span className="sr-only">Open menu</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDuplicate?.(endpoint);
+                  }}
+                >
+                  <Copy className="mr-2 h-4 w-4" />
+                  <span>{t('duplicate', language)}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete?.(endpoint);
+                  }}
+                  className="text-red-600 dark:text-red-400"
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  <span>{t('delete', language)}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="right" className="max-w-xs">
+          <div className="space-y-1">
+            <p className="font-semibold">{endpoint.name}</p>
+            <p className="text-xs font-mono text-muted-foreground">{endpoint.method} {endpoint.path}</p>
+          </div>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

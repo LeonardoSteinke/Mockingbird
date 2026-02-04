@@ -304,6 +304,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
       title: t('url_copied', language),
       description: url,
       duration: 3000,
+      variant: "success",
     });
   };
 

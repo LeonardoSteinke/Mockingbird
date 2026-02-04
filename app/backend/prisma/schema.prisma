@@ -1,60 +1,59 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
 }
 
 model User {
-  id       Int       @id @default(autoincrement())
-  login    String    @unique
-  name     String
-  password String
-  projects Project[]
+  id        Int       @id @default(autoincrement())
+  login     String    @unique
+  name      String
+  password  String
   createdAt DateTime  @default(now())
+  projects  Project[]
 }
 
 model Project {
-  id          Int       @id @default(autoincrement())
+  id          Int        @id @default(autoincrement())
   name        String
-  description String?   // Optional project description
-  token       String    @unique // UUID for public access
+  description String?
+  token       String     @unique
   userId      Int
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
   endpoints   Endpoint[]
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Endpoint {
-  id          Int     @id @default(autoincrement())
-  path        String
-  method      String
-  name        String?
-  authType    String? // none, bearer, basic
-  authValue   String? // token or user:pass
-  statusCode  Int     @default(200)
-  delay       Int     @default(0) // delay in milliseconds
-  headers     String? // JSON stringified headers
-  responseBody String @default("{}")
-  activeResponseStatusCode Int? // Which status code to return by default
-  order       Int     @default(0) // Display order for sorting
-  projectId   Int
-  project     Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  responses   Response[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id                       Int        @id @default(autoincrement())
+  path                     String
+  method                   String
+  name                     String?
+  authType                 String?
+  authValue                String?
+  statusCode               Int        @default(200)
+  delay                    Int        @default(0)
+  headers                  String?
+  responseBody             String     @default("{}")
+  activeResponseStatusCode Int?
+  order                    Int        @default(0)
+  projectId                Int
+  createdAt                DateTime   @default(now())
+  updatedAt                DateTime   @updatedAt
+  project                  Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  responses                Response[]
+
+  @@unique([projectId, path, method])
 }
 
 model Response {
-  id          Int     @id @default(autoincrement())
-  statusCode  Int
+  id           Int      @id @default(autoincrement())
+  statusCode   Int
   responseBody String
-  endpointId  Int
-  endpoint    Endpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
-  createdAt   DateTime @default(now())
+  endpointId   Int
+  createdAt    DateTime @default(now())
+  endpoint     Endpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
 }

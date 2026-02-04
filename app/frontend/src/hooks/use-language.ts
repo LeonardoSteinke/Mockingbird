@@ -219,6 +219,14 @@ export const translations = {
     error_token_not_found: 'Token do projeto não encontrado',
     your_password: 'Sua senha',
     
+    // Toast messages
+    saved: 'Salvo',
+    endpoint_configuration_updated: 'Configuração do endpoint atualizada.',
+    endpoint_duplicated: 'Endpoint duplicado',
+    endpoint_copy_created: 'Uma cópia do endpoint foi criada.',
+    endpoint_deleted_success: 'Deletado',
+    endpoint_removed_successfully: 'Endpoint removido com sucesso.',
+    
     // Not Found & Navigation
     page_not_found: 'Página Não Encontrada',
     did_you_forget: 'Você esqueceu de adicionar a página ao roteador?',
@@ -418,6 +426,14 @@ export const translations = {
     response_body_copied: 'Response body copied',
     no_request_body: 'No request body',
     no_response_body: 'No response',
+    
+    // Toast messages
+    saved: 'Saved',
+    endpoint_configuration_updated: 'Endpoint configuration updated.',
+    endpoint_duplicated: 'Endpoint duplicated',
+    endpoint_copy_created: 'A copy of the endpoint has been created.',
+    endpoint_deleted_success: 'Deleted',
+    endpoint_removed_successfully: 'Endpoint removed successfully.',
     
     // Not Found & Navigation
     page_not_found: 'Page Not Found',

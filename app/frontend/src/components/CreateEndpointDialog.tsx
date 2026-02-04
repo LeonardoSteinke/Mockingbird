@@ -37,7 +37,7 @@ interface CreateEndpointDialogProps {
   };
 }
 
-const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 export function CreateEndpointDialog({
   open,
@@ -52,16 +52,23 @@ export function CreateEndpointDialog({
   const [method, setMethod] = useState("GET");
   const [path, setPath] = useState("/api/");
 
-  // Update form when initialData changes
+  // Reset form when dialog opens/closes
   useEffect(() => {
-    if (initialData && open) {
-      setName(initialData.name || "");
-      setMethod(initialData.method || "GET");
-      // Ensure path starts with /api/
-      const currentPath = initialData.path || "/";
-      setPath(currentPath.startsWith("/api/") ? currentPath : `/api${currentPath}`);
+    if (open) {
+      if (initialData) {
+        setName(initialData.name || "");
+        setMethod(initialData.method || "GET");
+        // Ensure path starts with /api/
+        const currentPath = initialData.path || "/";
+        setPath(currentPath.startsWith("/api/") ? currentPath : `/api${currentPath}`);
+      } else {
+        // Reset to defaults if no initial data
+        setName("");
+        setMethod("GET");
+        setPath("/api/");
+      }
     }
-  }, [initialData, open]);
+  }, [open, initialData]);
 
   const handleCreate = () => {
     if (!name.trim() || !path.trim()) {

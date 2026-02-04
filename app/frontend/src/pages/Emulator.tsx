@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useRoute, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage, t } from "@/hooks/use-language";
+import { useToast } from "@/hooks/use-toast";
 import { useProjects } from "@/hooks/use-projects";
 import { useEndpoints, useCreateEndpoint, useReorderEndpoints, useDuplicateEndpoint, useDeleteEndpoint } from "@/hooks/use-endpoints";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,7 @@ export default function EmulatorPage() {
   const [, setLocation] = useLocation();
   const { user } = useAuth();
   const { language } = useLanguage();
+  const { toast } = useToast();
   
   const { data: allProjects, isLoading: isProjectsLoading } = useProjects();
   const { data: endpoints, isLoading: isEndpointsLoading } = useEndpoints(projectId);
@@ -228,11 +230,24 @@ export default function EmulatorPage() {
     if (!duplicateSourceEndpoint) return;
     
     setDuplicateDialogError(undefined);
+    
+    // Only skip duplicate check if method or path were changed
+    const methodChanged = data.method !== duplicateSourceEndpoint.method;
+    const pathChanged = data.path !== duplicateSourceEndpoint.path;
+    
     createEndpoint.mutate({
-      ...duplicateSourceEndpoint,
-      ...data,
+      name: data.name,
+      method: data.method,
+      path: data.path,
+      authType: duplicateSourceEndpoint.authType,
+      authValue: duplicateSourceEndpoint.authValue,
+      statusCode: duplicateSourceEndpoint.statusCode,
+      delay: duplicateSourceEndpoint.delay,
+      headers: duplicateSourceEndpoint.headers,
+      responseBody: duplicateSourceEndpoint.responseBody,
+      activeResponseStatusCode: duplicateSourceEndpoint.activeResponseStatusCode,
       projectId,
-      id: undefined, // Remove ID to create new
+      skipDuplicateCheck: methodChanged || pathChanged, // Only skip if method or path changed
     }, {
       onSuccess: (newEndpoint) => {
         setSelectedEndpointId(newEndpoint.id);
@@ -243,9 +258,20 @@ export default function EmulatorPage() {
       onError: (error: any) => {
         const errorMessage = error?.message || t('failed_to_duplicate_endpoint', language);
         if (errorMessage.includes('409') || errorMessage.includes('already exists')) {
-          setDuplicateDialogError(t('endpoint_already_exists', language));
+          const errorText = t('endpoint_already_exists', language);
+          setDuplicateDialogError(errorText);
+          toast({
+            title: t('error', language),
+            description: errorText,
+            variant: "destructive",
+          });
         } else {
           setDuplicateDialogError(errorMessage);
+          toast({
+            title: t('error', language),
+            description: errorMessage,
+            variant: "destructive",
+          });
         }
       }
     });
