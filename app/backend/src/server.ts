@@ -37,24 +37,54 @@ async function startServer() {
     console.log('💾 Using SQLite database');
   }
 
-  const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key'; // Use env var in production
+  const JWT_SECRET = process.env.JWT_SECRET;
+  if (!JWT_SECRET) {
+    console.warn('⚠️  JWT_SECRET not set — using insecure default. Set JWT_SECRET in environment.');
+  }
+  const SECRET = JWT_SECRET || 'dev-insecure-secret-change-me';
 
   // Store SSE clients by project token
   const sseClients = new Map<string, express.Response[]>();
-  
-  app.use(cors());
-  app.use(express.json());
+
+  // Simple in-memory rate limiter (per IP, no external deps)
+  const _rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+  function isRateLimited(ip: string, max = 10, windowMs = 15 * 60 * 1000): boolean {
+    const now = Date.now();
+    const r = _rateLimitMap.get(ip) ?? { count: 0, resetAt: now + windowMs };
+    if (now > r.resetAt) { r.count = 0; r.resetAt = now + windowMs; }
+    r.count++;
+    _rateLimitMap.set(ip, r);
+    return r.count > max;
+  }
+
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? 'https://seudominio.com.br,http://seudominio.com.br,http://localhost:5173')
+    .split(',').map(s => s.trim());
+
+  app.use(cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) callback(null, true);
+      else callback(null, false);
+    },
+  }));
+  app.use((req: any, res: express.Response, next: express.NextFunction) => {
+    const origin = req.headers.origin as string | undefined;
+    if (origin && !allowedOrigins.includes(origin)) {
+      return res.status(403).json({ error: 'CORS: origin not allowed' });
+    }
+    next();
+  });
+  app.use(express.json({ limit: '1mb' }));
   
   // Middleware de auth
   const authenticate = (req: any, res: express.Response, next: express.NextFunction) => {
     const token = req.header('Authorization')?.replace('Bearer ', '');
     if (!token) return res.status(401).json({ error: 'Access denied' });
     try {
-      const verified = jwt.verify(token, JWT_SECRET);
+      const verified = jwt.verify(token, SECRET);
       req.user = verified;
       next();
     } catch (error) {
-      res.status(400).json({ error: 'Invalid token' });
+      res.status(401).json({ error: 'Invalid or expired token' });
     }
   };
   
@@ -66,12 +96,18 @@ async function startServer() {
   // Register
   app.post('/register', async (req, res) => {
     const { login, name, password } = req.body;
+    if (!login || !name || !password)
+      return res.status(400).json({ error: 'login, name and password are required' });
+    if (typeof login !== 'string' || typeof name !== 'string' || typeof password !== 'string')
+      return res.status(400).json({ error: 'Invalid field types' });
+    if (password.length < 6)
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
     try {
       const hashedPassword = await bcrypt.hash(password, 10);
       const user = await prisma.user.create({
-        data: { login, name, password: hashedPassword },
+        data: { login: login.trim().toLowerCase(), name: name.trim(), password: hashedPassword },
       });
-      res.json({ id: user.id, login: user.login, name: user.name });
+      res.status(201).json({ id: user.id, login: user.login, name: user.name });
     } catch (error) {
       res.status(400).json({ error: 'User already exists or invalid data' });
     }
@@ -79,13 +115,20 @@ async function startServer() {
   
   // Login
   app.post('/login', async (req, res) => {
+    const ip = (req.ip ?? req.socket.remoteAddress ?? 'unknown');
+    if (isRateLimited(ip, 10, 15 * 60 * 1000))
+      return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
+
     const { login, password } = req.body;
+    if (!login || !password)
+      return res.status(400).json({ error: 'login and password are required' });
+
     try {
-      const user = await prisma.user.findUnique({ where: { login } });
+      const user = await prisma.user.findUnique({ where: { login: String(login).trim().toLowerCase() } });
       if (!user || !(await bcrypt.compare(password, user.password))) {
-        return res.status(400).json({ error: 'Invalid credentials' });
+        return res.status(401).json({ error: 'Invalid credentials' });
       }
-      const token = jwt.sign({ id: user.id, login: user.login, name: user.name }, JWT_SECRET);
+      const token = jwt.sign({ id: user.id, login: user.login, name: user.name }, SECRET, { expiresIn: '7d' });
       res.json({ token, user: { id: user.id, login: user.login, name: user.name } });
     } catch (error) {
       res.status(500).json({ error: 'Login failed' });
@@ -119,7 +162,7 @@ async function startServer() {
         },
       });
       
-      const token = jwt.sign({ id: updatedUser.id, login: updatedUser.login, name: updatedUser.name }, JWT_SECRET);
+      const token = jwt.sign({ id: updatedUser.id, login: updatedUser.login, name: updatedUser.name }, SECRET, { expiresIn: '7d' });
       res.json({ token, user: { id: updatedUser.id, login: updatedUser.login, name: updatedUser.name } });
     } catch (error) {
       console.error('Error updating profile:', error);
@@ -154,6 +197,8 @@ async function startServer() {
   // Criar projeto
   app.post('/projects', authenticate, async (req: any, res) => {
     const { name, description } = req.body;
+    if (!name || typeof name !== 'string' || !name.trim())
+      return res.status(400).json({ error: 'Project name is required' });
     try {
       const project = await prisma.project.create({
         data: {
@@ -249,11 +294,13 @@ async function startServer() {
   app.post('/projects/:projectId/endpoints', authenticate, async (req: any, res) => {
     const { projectId } = req.params;
     const { path, method, name, authType, authValue, statusCode, delay, headers, responseBody, responses, activeResponseStatusCode, skipDuplicateCheck } = req.body;
-    
-    // Validate delay is a non-negative number
-    if (delay !== undefined && (typeof delay !== 'number' || delay < 0)) {
-      return res.status(400).json({ error: 'Delay must be a non-negative number in milliseconds' });
-    }
+
+    if (!path || typeof path !== 'string' || !path.startsWith('/'))
+      return res.status(400).json({ error: 'path is required and must start with /' });
+    if (delay !== undefined && (typeof delay !== 'number' || delay < 0 || delay > 30000))
+      return res.status(400).json({ error: 'delay must be a number between 0 and 30000 ms' });
+    if (responseBody !== undefined && typeof responseBody === 'string' && responseBody.length > 100_000)
+      return res.status(400).json({ error: 'responseBody exceeds 100KB limit' });
     
     try {
       const project = await prisma.project.findFirst({
@@ -315,11 +362,13 @@ async function startServer() {
   app.put('/projects/:projectId/endpoints/:id', authenticate, async (req: any, res) => {
     const { projectId, id } = req.params;
     const { path, method, name, authType, authValue, statusCode, delay, headers, responseBody, responses, activeResponseStatusCode } = req.body;
-    
-    // Validate delay is a non-negative number
-    if (delay !== undefined && (typeof delay !== 'number' || delay < 0)) {
-      return res.status(400).json({ error: 'Delay must be a non-negative number in milliseconds' });
-    }
+
+    if (!path || typeof path !== 'string' || !path.startsWith('/'))
+      return res.status(400).json({ error: 'path is required and must start with /' });
+    if (delay !== undefined && (typeof delay !== 'number' || delay < 0 || delay > 30000))
+      return res.status(400).json({ error: 'delay must be a number between 0 and 30000 ms' });
+    if (responseBody !== undefined && typeof responseBody === 'string' && responseBody.length > 100_000)
+      return res.status(400).json({ error: 'responseBody exceeds 100KB limit' });
     
     try {
       const project = await prisma.project.findFirst({
@@ -456,7 +505,15 @@ async function startServer() {
       });
       if (!project) return res.status(404).json({ error: 'Project not found' });
   
-      // Update order for each endpoint
+      // Validate all IDs belong to this project before updating
+      const projectEndpoints = await prisma.endpoint.findMany({
+        where: { projectId: Number(projectId) },
+        select: { id: true },
+      });
+      const validIds = new Set(projectEndpoints.map((e: any) => e.id));
+      const allValid = Array.isArray(endpointIds) && endpointIds.every((id: any) => validIds.has(Number(id)));
+      if (!allValid) return res.status(403).json({ error: 'One or more endpoint IDs do not belong to this project' });
+
       for (let i = 0; i < endpointIds.length; i++) {
         await prisma.endpoint.update({
           where: { id: Number(endpointIds[i]) },
@@ -472,9 +529,13 @@ async function startServer() {
   });
   
   // SSE endpoint for real-time API call logs
-  app.get('/api/logs/:projectToken', (req, res) => {
+  app.get('/api/logs/:projectToken', async (req, res) => {
     const { projectToken } = req.params;
-    
+
+    // Verify project token exists — prevents subscribing to arbitrary streams
+    const project = await prisma.project.findUnique({ where: { token: projectToken } });
+    if (!project) return res.status(404).json({ error: 'Project not found' });
+
     // Set headers for SSE
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
