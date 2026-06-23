@@ -1,0 +1,19 @@
+# Integração com o homelab — adiciona media_net pra o nginx-proxy alcançar os containers
+# Não modifica o docker-compose.yml original do projeto
+
+services:
+  backend:
+    networks:
+      - default
+      - media_server_media_net
+
+  frontend:
+    environment:
+      VITE_API_URL: https://seudominio.com.br/api
+    networks:
+      - default
+      - media_server_media_net
+
+networks:
+  media_server_media_net:
+    external: true
