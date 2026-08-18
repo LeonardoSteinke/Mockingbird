@@ -16,8 +16,8 @@ export const projectSchema = z.object({
   token: z.string(),
   userId: z.number(),
   description: z.string().optional(),
-  createdAt: z.date().optional(),
-  updatedAt: z.date().optional(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
 });
 
 export const insertProjectSchema = z.object({
@@ -38,6 +38,8 @@ export const responseSchema = z.object({
 
 export type Response = z.infer<typeof responseSchema>;
 
+const insertResponseSchema = responseSchema.omit({ id: true, endpointId: true });
+
 // Endpoint Schema
 export const endpointSchema = z.object({
   id: z.number(),
@@ -50,11 +52,11 @@ export const endpointSchema = z.object({
   statusCode: z.number().default(200),
   delay: z.number().default(0),
   activeResponseStatusCode: z.number().optional(),
-  headers: z.record(z.any()).optional(),
+  headers: z.record(z.string(), z.any()).optional(),
   responseBody: z.string().default('{}'),
-  responses: z.array(responseSchema).optional(),
-  createdAt: z.date().optional(),
-  updatedAt: z.date().optional(),
+  responses: z.array(insertResponseSchema).optional(),
+  createdAt: z.coerce.date().optional(),
+  updatedAt: z.coerce.date().optional(),
 });
 
 export const insertEndpointSchema = z.object({
@@ -67,9 +69,9 @@ export const insertEndpointSchema = z.object({
   statusCode: z.number().default(200),
   delay: z.number().default(0),
   activeResponseStatusCode: z.number().optional(),
-  headers: z.record(z.any()).optional(),
+  headers: z.record(z.string(), z.any()).optional(),
   responseBody: z.string().default('{}'),
-  responses: z.array(responseSchema).optional(),
+  responses: z.array(insertResponseSchema).optional(),
 });
 
 export type Endpoint = z.infer<typeof endpointSchema>;

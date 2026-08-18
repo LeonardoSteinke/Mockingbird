@@ -3,50 +3,65 @@ services:
     image: postgres:16-alpine
     container_name: mockingbird-postgres
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-mockingbird}
-      POSTGRES_USER: ${POSTGRES_USER:-mockingbird}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mockingbird}
-    ports:
-      - "5432:5432"
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB não configurado}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER não configurado}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD não configurado}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks: [default]
 
   backend:
     build:
       context: ./app/backend
-      target: development
+      target: production
     container_name: mockingbird-backend
     environment:
-      PORT: ${BACKEND_PORT:-3000}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://mockingbird:mockingbird@postgres:5432/mockingbird?schema=public}
-      JWT_SECRET: ${JWT_SECRET:-change-me}
-      NODE_ENV: development
-    ports:
-      - "${BACKEND_PORT:-3000}:3000"
-    volumes:
-      - ./app/backend/src:/app/src
-      - ./app/backend/prisma:/app/prisma
-      - ./app/backend/prisma.config.ts:/app/prisma.config.ts
+      PORT: 3000
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL não configurada}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET não configurado}
+      NODE_ENV: production
+      ALLOWED_ORIGINS: https://seudominio.com.br,http://seudominio.com.br
+    expose: ["3000"]
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks: [default, proxy_net]
 
   frontend:
     build:
       context: ./app/frontend
+      args:
+        VITE_API_URL: /api
     container_name: mockingbird-frontend
-    environment:
-      VITE_API_BASE: ${VITE_API_BASE:-http://localhost:3000}
-    ports:
-      - "${FRONTEND_PORT:-5173}:5173"
-    volumes:
-      - ./app/frontend/src:/app/src
-      - ./app/frontend/public:/app/public
-      - ./app/frontend/index.html:/app/index.html
-      - ./app/frontend/vite.config.ts:/app/vite.config.ts
-      - ./app/frontend/tailwind.config.js:/app/tailwind.config.js
-      - ./app/frontend/postcss.config.cjs:/app/postcss.config.cjs
+    expose: ["80"]
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks: [default, proxy_net]
 
 volumes:
   postgres_data:
+
+networks:
+  proxy_net:
+    external: true
+    name: media_server_media_net

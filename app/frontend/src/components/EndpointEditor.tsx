@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { insertEndpointSchema, InsertEndpoint, Endpoint, Project } from "@shared/schema";
+import { InsertEndpoint, Endpoint, Project } from "@shared/schema";
 import { useUpdateEndpoint, useDeleteEndpoint } from "@/hooks/use-endpoints";
-import { useLanguage, t, translations } from "@/hooks/use-language";
-import { cn } from "@/lib/utils";
-import { getApiUrl } from "@/lib/api";
+import { useLanguage, t } from "@/hooks/use-language";
+import { getMockUrl } from "@/lib/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,9 +29,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Save, Trash2, Copy, Play, Plus, X, Circle, Loader2 } from "lucide-react";
+import { Save, Trash2, Copy, Play, X, Circle, Loader2 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
-import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 
 interface EndpointEditorProps {
@@ -64,7 +61,6 @@ interface ResponseTemplate {
 }
 
 export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges }: EndpointEditorProps) {
-  const { user } = useAuth();
   const { toast } = useToast();
   const { language } = useLanguage();
   const updateEndpoint = useUpdateEndpoint();
@@ -81,19 +77,12 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
     }
     return [{ statusCode: endpoint.statusCode || 200, responseBody: endpoint.responseBody || "{}" }];
   });
-  const [isDirty, setIsDirty] = useState(false);
   const [activeTab, setActiveTab] = useState<'config' | 'auth' | 'response'>('config');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteCountdown, setDeleteCountdown] = useState(5);
   const tabIndex = activeTab === 'config' ? 0 : activeTab === 'auth' ? 1 : 2;
 
-  // Ensure path always starts with /api
-  const ensureApiPrefix = (path: string) => {
-    if (!path.startsWith('/api')) {
-      return '/api' + (path.startsWith('/') ? path : '/' + path);
-    }
-    return path;
-  };
+  const normalizePath = (path: string) => path.startsWith('/') ? path : `/${path}`;
 
   useEffect(() => {
     if (!deleteDialogOpen) return;
@@ -108,7 +97,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
     defaultValues: {
       name: endpoint.name || "",
       method: endpoint.method,
-      path: ensureApiPrefix(endpoint.path),
+      path: normalizePath(endpoint.path),
       statusCode: endpoint.statusCode || 200,
       delay: endpoint.delay || 0,
       authType: endpoint.authType || "none",
@@ -135,7 +124,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
     form.reset({
       name: endpoint.name || "",
       method: endpoint.method,
-      path: ensureApiPrefix(endpoint.path),
+      path: normalizePath(endpoint.path),
       statusCode: endpoint.statusCode || 200,
       delay: endpoint.delay || 0,
       authType: endpoint.authType || "none",
@@ -146,7 +135,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
       projectId,
     });
     setTestResponse(null);
-  }, [endpoint.id, projectId]);
+  }, [endpoint, projectId, form]);
 
   // Update form response body when selected response changes
   const currentResponse = responses.find(r => r.statusCode === selectedResponseStatusCode);
@@ -154,7 +143,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
     if (currentResponse) {
       form.setValue("responseBody", currentResponse.responseBody);
     }
-  }, [selectedResponseStatusCode, currentResponse]);
+  }, [selectedResponseStatusCode, currentResponse, form]);
 
   // Track unsaved changes - compare with original values
   useEffect(() => {
@@ -175,7 +164,6 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
           [{ statusCode: endpoint.statusCode || 200, responseBody: endpoint.responseBody || "{}" }]
         );
 
-      setIsDirty(hasChanges);
       onUnsavedChanges?.(hasChanges);
     });
     return () => subscription.unsubscribe();
@@ -184,7 +172,6 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
   // Reset dirty state on successful save
   useEffect(() => {
     if (updateEndpoint.isSuccess) {
-      setIsDirty(false);
       onUnsavedChanges?.(false);
     }
   }, [updateEndpoint.isSuccess, onUnsavedChanges]);
@@ -236,8 +223,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
         return;
       }
 
-      const baseUrl = getApiUrl();
-      const mockUrl = `${baseUrl}/mock/${token}${path}`;
+      const mockUrl = getMockUrl(token, path);
 
       // Add delay before sending request
       if (delay && delay > 0) {
@@ -263,7 +249,7 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
         } else {
           data = await res.text();
         }
-      } catch (parseError) {
+      } catch {
         data = null;
       }
 
@@ -297,14 +283,11 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
       return;
     }
 
-    const baseUrl = getApiUrl();
-    const url = `${baseUrl}/mock/${token}${path}`;
-    navigator.clipboard.writeText(url);
-    toast({
-      title: t('url_copied', language),
-      description: url,
-      duration: 3000,
-      variant: "success",
+    const url = getMockUrl(token, path, true);
+    navigator.clipboard.writeText(url).then(() => {
+      toast({ title: t('url_copied', language), description: url, duration: 3000, variant: "success" });
+    }).catch(() => {
+      toast({ title: t('error', language), description: url, variant: 'destructive' });
     });
   };
 
@@ -777,7 +760,9 @@ export function EndpointEditor({ endpoint, projectId, project, onUnsavedChanges 
                               const body = currentResponse?.responseBody || "{}";
                               const formatted = JSON.stringify(JSON.parse(body), null, 2);
                               updateResponseBody(selectedResponseStatusCode, formatted);
-                            } catch { }
+                            } catch {
+                              toast({ title: t('error', language), description: 'Invalid JSON', variant: 'destructive' });
+                            }
                           }}
                         >
                           {t('format_json', language)}

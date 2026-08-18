@@ -50,7 +50,10 @@ export const useTheme = () => {
     setIsUserPreference(true);
     setThemeState(value);
   };
-  const toggleTheme = () => setThemeState((prev) => (prev === "dark" ? "light" : "dark"));
+  const toggleTheme = () => {
+    setIsUserPreference(true);
+    setThemeState((prev) => (prev === "dark" ? "light" : "dark"));
+  };
 
   return { theme, setTheme, toggleTheme };
 };

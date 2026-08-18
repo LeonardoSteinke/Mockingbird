@@ -1,11 +1,12 @@
 import { useState, useMemo, useEffect } from "react";
-import { useRoute, useLocation } from "wouter";
+import { Redirect, useRoute, useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage, t } from "@/hooks/use-language";
 import { useToast } from "@/hooks/use-toast";
 import { useProjects } from "@/hooks/use-projects";
-import { useEndpoints, useCreateEndpoint, useReorderEndpoints, useDuplicateEndpoint, useDeleteEndpoint } from "@/hooks/use-endpoints";
+import { useEndpoints, useCreateEndpoint, useReorderEndpoints, useDeleteEndpoint } from "@/hooks/use-endpoints";
 import { cn } from "@/lib/utils";
+import { getMockUrl } from "@/lib/api";
 import { EndpointEditor } from "@/components/EndpointEditor";
 import { EndpointListItem } from "@/components/EndpointListItem";
 import { CreateEndpointDialog } from "@/components/CreateEndpointDialog";
@@ -27,15 +28,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { 
   ArrowLeft, 
   Search, 
   Plus, 
   Layers, 
   Zap,
-  Terminal
+  Terminal,
+  Copy
 } from "lucide-react";
+import type { InsertEndpoint } from "@shared/schema";
+
+type HttpMethod = InsertEndpoint["method"];
 
 export default function EmulatorPage() {
   const [, params] = useRoute("/project/:id");
@@ -48,7 +53,6 @@ export default function EmulatorPage() {
   const { data: allProjects, isLoading: isProjectsLoading } = useProjects();
   const { data: endpoints, isLoading: isEndpointsLoading } = useEndpoints(projectId);
   const createEndpoint = useCreateEndpoint();
-  const duplicateEndpoint = useDuplicateEndpoint();
   const deleteEndpoint = useDeleteEndpoint();
   const reorderEndpoints = useReorderEndpoints();
 
@@ -72,6 +76,16 @@ export default function EmulatorPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteCountdown, setDeleteCountdown] = useState(5);
   const [endpointToDelete, setEndpointToDelete] = useState<any | null>(null);
+  const mockBaseUrl = project?.token ? getMockUrl(project.token, '', true) : '';
+
+  const copyMockUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(mockBaseUrl);
+      toast({ title: t('copied', language), description: mockBaseUrl });
+    } catch {
+      toast({ title: t('error', language), description: mockBaseUrl, variant: 'destructive' });
+    }
+  };
 
   // Filter endpoints
   const filteredEndpoints = useMemo(() => {
@@ -85,7 +99,7 @@ export default function EmulatorPage() {
     );
   }, [localEndpoints, search]);
 
-  const selectedEndpoint = endpoints?.find(e => e.id === selectedEndpointId);
+  const selectedEndpoint = localEndpoints?.find(e => e.id === selectedEndpointId);
   // Handle creating new endpoint
   const handleCreateEndpoint = () => {
     setCreateDialogError(undefined);
@@ -94,7 +108,7 @@ export default function EmulatorPage() {
 
   const handleCreateEndpointFromDialog = (data: {
     name: string;
-    method: string;
+    method: HttpMethod;
     path: string;
   }) => {
     setCreateDialogError(undefined);
@@ -224,16 +238,12 @@ export default function EmulatorPage() {
 
   const handleCreateDuplicateEndpoint = (data: {
     name: string;
-    method: string;
+    method: HttpMethod;
     path: string;
   }) => {
     if (!duplicateSourceEndpoint) return;
     
     setDuplicateDialogError(undefined);
-    
-    // Only skip duplicate check if method or path were changed
-    const methodChanged = data.method !== duplicateSourceEndpoint.method;
-    const pathChanged = data.path !== duplicateSourceEndpoint.path;
     
     createEndpoint.mutate({
       name: data.name,
@@ -245,9 +255,9 @@ export default function EmulatorPage() {
       delay: duplicateSourceEndpoint.delay,
       headers: duplicateSourceEndpoint.headers,
       responseBody: duplicateSourceEndpoint.responseBody,
+      responses: duplicateSourceEndpoint.responses,
       activeResponseStatusCode: duplicateSourceEndpoint.activeResponseStatusCode,
       projectId,
-      skipDuplicateCheck: methodChanged || pathChanged, // Only skip if method or path changed
     }, {
       onSuccess: (newEndpoint) => {
         setSelectedEndpointId(newEndpoint.id);
@@ -288,6 +298,7 @@ export default function EmulatorPage() {
       { id: endpointToDelete.id, projectId },
       {
         onSuccess: () => {
+          if (selectedEndpointId === endpointToDelete.id) setSelectedEndpointId(null);
           setShowDeleteDialog(false);
           setEndpointToDelete(null);
         },
@@ -296,8 +307,7 @@ export default function EmulatorPage() {
   };
 
   if (!user) {
-    setLocation("/");
-    return null;
+    return <Redirect to="/" />;
   }
 
   if (isProjectsLoading || isEndpointsLoading) {
@@ -337,7 +347,7 @@ export default function EmulatorPage() {
   return (
     <div className="h-screen flex flex-col bg-background overflow-hidden">
       {/* Header */}
-      <header className="h-16 border-b flex items-center justify-between px-4 bg-muted/10 shrink-0">
+      <header className="min-h-16 border-b flex items-center justify-between px-3 md:px-4 bg-muted/10 shrink-0 gap-2">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" onClick={() => setLocation("/projects")}>
             <ArrowLeft className="h-5 w-5 text-muted-foreground" />
@@ -351,7 +361,11 @@ export default function EmulatorPage() {
           </div>
         </div>
         
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 md:gap-2">
+          <Button variant="outline" size="sm" className="hidden lg:flex max-w-72 gap-2" onClick={copyMockUrl} title={mockBaseUrl}>
+            <span className="truncate font-mono text-xs">{mockBaseUrl}</span>
+            <Copy className="h-4 w-4 shrink-0" />
+          </Button>
           <Button 
             variant={showConsole ? "default" : "outline"} 
             size="sm" 
@@ -359,7 +373,7 @@ export default function EmulatorPage() {
             onClick={() => setShowConsole(!showConsole)}
           >
             <Terminal className="h-4 w-4" />
-            {t('api_console', language)}
+            <span className="hidden sm:inline">{t('api_console', language)}</span>
           </Button>
           {project && <ProjectDialog project={project} />}
           <LanguageSelector />
@@ -369,13 +383,13 @@ export default function EmulatorPage() {
 
       {/* Main Content */}
       <motion.div className="flex-1 flex flex-col overflow-hidden">
-        <motion.div layout layoutDependency={showConsole} className="flex flex-1 overflow-hidden">
+        <motion.div layout layoutDependency={showConsole} className="flex flex-col md:flex-row flex-1 overflow-hidden">
           {/* Sidebar List */}
           <motion.div
             initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.25 }}
-            className="w-80 border-r bg-muted/5 flex flex-col shrink-0"
+            className="w-full h-52 md:h-auto md:w-80 border-b md:border-b-0 md:border-r bg-muted/5 flex flex-col shrink-0"
           >
           <div className="p-4 space-y-4 border-b">
             <div className="relative">
@@ -443,11 +457,11 @@ export default function EmulatorPage() {
         <motion.div 
           className={cn(
             "flex-1 overflow-y-auto bg-background transition-all duration-500",
-            showConsole && "pr-[520px]"
+            showConsole && "lg:pr-[520px]"
           )}
         >
           {selectedEndpoint ? (
-            <div className="max-w-4xl mx-auto p-8">
+            <div className="max-w-4xl mx-auto p-4 md:p-8">
               <EndpointEditor 
                 endpoint={selectedEndpoint} 
                 projectId={projectId}
@@ -476,7 +490,7 @@ export default function EmulatorPage() {
         {project && (
           <motion.div
             className={cn(
-              "border-l overflow-hidden bg-muted/20 flex flex-col w-[520px] h-full fixed right-0 top-16",
+              "border-l overflow-hidden bg-muted/20 flex flex-col w-full sm:w-[520px] h-[calc(100%-4rem)] fixed right-0 top-16 z-30 shadow-xl",
               !showConsole && "pointer-events-none"
             )}
             initial={false}

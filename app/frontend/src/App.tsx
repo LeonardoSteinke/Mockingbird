@@ -1,4 +1,5 @@
 import { Switch, Route, Redirect } from "wouter";
+import { lazy, Suspense } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -6,10 +7,10 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useTheme } from "@/hooks/use-theme";
 import { useAuth } from "@/hooks/use-auth";
 import { useClearCacheOnAuthChange } from "@/hooks/use-clear-cache-on-auth";
-import AuthPage from "@/pages/Auth";
-import ProjectsPage from "@/pages/Projects";
-import EmulatorPage from "@/pages/Emulator";
-import NotFound from "@/pages/not-found";
+const AuthPage = lazy(() => import("@/pages/Auth"));
+const ProjectsPage = lazy(() => import("@/pages/Projects"));
+const EmulatorPage = lazy(() => import("@/pages/Emulator"));
+const NotFound = lazy(() => import("@/pages/not-found"));
 
 function RootRedirect() {
   const { user } = useAuth();
@@ -37,7 +38,9 @@ function AppContent() {
   return (
     <TooltipProvider>
       <Toaster />
-      <Router />
+      <Suspense fallback={<div className="min-h-screen grid place-items-center text-muted-foreground">Loading…</div>}>
+        <Router />
+      </Suspense>
     </TooltipProvider>
   );
 }

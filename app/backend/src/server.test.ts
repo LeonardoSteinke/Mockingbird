@@ -1,17 +1,41 @@
-import request from 'supertest';
-import express from 'express';
+import { validateEndpointPayload } from './validation';
 
-const app = express();
-app.use(express.json());
+describe('endpoint payload validation', () => {
+  const validPayload = {
+    path: '/users',
+    method: 'GET',
+    statusCode: 200,
+    delay: 0,
+    headers: { 'Content-Type': 'application/json' },
+    responses: [{ statusCode: 200, responseBody: '{"ok":true}' }],
+    activeResponseStatusCode: 200,
+  };
 
-app.get('/', (req, res) => {
-  res.json({ message: 'Hello from Mockingbird Backend!' });
-});
+  it('accepts a valid endpoint', () => {
+    expect(validateEndpointPayload(validPayload)).toBeNull();
+  });
 
-describe('GET /', () => {
-  it('should return a welcome message', async () => {
-    const response = await request(app).get('/');
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({ message: 'Hello from Mockingbird Backend!' });
+  it('rejects unsupported methods and invalid status codes', () => {
+    expect(validateEndpointPayload({ ...validPayload, method: 'TRACE' })).toMatch(/method/i);
+    expect(validateEndpointPayload({ ...validPayload, statusCode: 999 })).toMatch(/statusCode/);
+  });
+
+  it('rejects duplicate response scenarios', () => {
+    expect(validateEndpointPayload({
+      ...validPayload,
+      responses: [
+        { statusCode: 200, responseBody: '{}' },
+        { statusCode: 200, responseBody: '{}' },
+      ],
+    })).toMatch(/unique/i);
+  });
+
+  it('requires the active scenario to exist', () => {
+    expect(validateEndpointPayload({ ...validPayload, activeResponseStatusCode: 404 })).toMatch(/activeResponseStatusCode/);
+  });
+
+  it('enforces delay and body limits', () => {
+    expect(validateEndpointPayload({ ...validPayload, delay: 30001 })).toMatch(/delay/i);
+    expect(validateEndpointPayload({ ...validPayload, responseBody: 'x'.repeat(100_001) })).toMatch(/100KB/);
   });
 });

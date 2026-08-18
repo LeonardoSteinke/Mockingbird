@@ -41,7 +41,7 @@ RUN node scripts/prepare-schema.js
 RUN npx prisma generate
 RUN npm run build
 
-FROM node:22-slim
+FROM node:22-slim AS production
 
 RUN apt-get update -y \
 	&& apt-get install -y openssl ca-certificates \
@@ -63,4 +63,4 @@ ENV DATABASE_URL=postgresql://mockingbird:mockingbird@postgres:5432/mockingbird?
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma generate && npx prisma db push && node dist/server.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]

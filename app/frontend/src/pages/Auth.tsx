@@ -47,7 +47,7 @@ export default function AuthPage() {
 
   const passwordStrength = calculatePasswordStrength(password);
   const passwordsMatch = !isSignUp || password === confirmPassword;
-  const isPasswordValid = isSignUp ? (password.length >= 8 && passwordsMatch) : true;
+  const isPasswordValid = isSignUp ? (password.length >= 10 && passwordsMatch) : true;
   const passwordStrengthLabel = {
     weak: t('password_strength_weak', language),
     fair: t('password_strength_fair', language),
@@ -65,7 +65,7 @@ export default function AuthPage() {
           setError(t('name_required', language));
           return;
         }
-        if (password.length < 8) {
+        if (password.length < 10) {
           setError(t('password_min_length', language));
           return;
         }

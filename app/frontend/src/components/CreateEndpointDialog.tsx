@@ -19,25 +19,28 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { AlertCircle } from "lucide-react";
+import type { InsertEndpoint } from "@shared/schema";
+
+type HttpMethod = InsertEndpoint["method"];
 
 interface CreateEndpointDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreate: (data: {
     name: string;
-    method: string;
+    method: HttpMethod;
     path: string;
   }) => void;
   isLoading?: boolean;
   error?: string;
   initialData?: {
     name: string;
-    method: string;
+    method: HttpMethod;
     path: string;
   };
 }
 
-const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+const HTTP_METHODS: HttpMethod[] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 export function CreateEndpointDialog({
   open,
@@ -49,8 +52,8 @@ export function CreateEndpointDialog({
 }: CreateEndpointDialogProps) {
   const { language } = useLanguage();
   const [name, setName] = useState("");
-  const [method, setMethod] = useState("GET");
-  const [path, setPath] = useState("/api/");
+  const [method, setMethod] = useState<HttpMethod>("GET");
+  const [path, setPath] = useState("/");
 
   // Reset form when dialog opens/closes
   useEffect(() => {
@@ -58,14 +61,13 @@ export function CreateEndpointDialog({
       if (initialData) {
         setName(initialData.name || "");
         setMethod(initialData.method || "GET");
-        // Ensure path starts with /api/
         const currentPath = initialData.path || "/";
-        setPath(currentPath.startsWith("/api/") ? currentPath : `/api${currentPath}`);
+        setPath(currentPath.startsWith("/") ? currentPath : `/${currentPath}`);
       } else {
         // Reset to defaults if no initial data
         setName("");
         setMethod("GET");
-        setPath("/api/");
+        setPath("/");
       }
     }
   }, [open, initialData]);
@@ -74,19 +76,18 @@ export function CreateEndpointDialog({
     if (!name.trim() || !path.trim()) {
       return;
     }
-    // Ensure path starts with /api/
-    const finalPath = path.startsWith("/api/") ? path : `/api${path.startsWith("/") ? path : "/" + path}`;
+    const finalPath = path.startsWith("/") ? path : `/${path}`;
     onCreate({ name: name.trim(), method, path: finalPath.trim() });
     setName("");
     setMethod("GET");
-    setPath("/api/");
+    setPath("/");
   };
 
   const handleOpenChange = (newOpen: boolean) => {
     if (!newOpen) {
       setName("");
       setMethod("GET");
-      setPath("/api/");
+      setPath("/");
     }
     onOpenChange(newOpen);
   };
@@ -124,7 +125,7 @@ export function CreateEndpointDialog({
           </div>
           <div className="grid gap-2">
             <Label htmlFor="endpoint-method">{t('method', language)}</Label>
-            <Select value={method} onValueChange={setMethod} disabled={isLoading}>
+            <Select value={method} onValueChange={(value) => setMethod(value as HttpMethod)} disabled={isLoading}>
               <SelectTrigger id="endpoint-method">
                 <SelectValue />
               </SelectTrigger>

@@ -70,6 +70,14 @@ export function ProfileDialog() {
   }, [isOpen, user?.name, form]);
 
   const onSubmit = (data: any) => {
+    if (data.newPassword && (data.newPassword.length < 10 || data.newPassword.length > 128)) {
+      toast({
+        title: t('error', language),
+        description: t('password_min_length', language),
+        variant: 'destructive',
+      });
+      return;
+    }
     if (data.newPassword && data.newPassword !== data.confirmPassword) {
       toast({
         title: t('error', language),
