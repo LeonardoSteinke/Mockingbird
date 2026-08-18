@@ -55,6 +55,7 @@ RUN npm install --omit=dev
 
 COPY prisma ./prisma
 COPY prisma.config.ts ./
+RUN npx prisma generate
 COPY --from=build /app/dist ./dist
 
 ENV NODE_ENV=production
