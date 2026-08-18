@@ -55,12 +55,8 @@ RUN npm install --omit=dev
 
 COPY prisma ./prisma
 COPY prisma.config.ts ./
-RUN npx prisma generate
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate
 COPY --from=build /app/dist ./dist
-
-ENV NODE_ENV=production
-ENV DATABASE_PROVIDER=postgresql
-ENV DATABASE_URL=postgresql://mockingbird:mockingbird@postgres:5432/mockingbird?schema=public
 
 EXPOSE 3000
 
