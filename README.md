@@ -114,3 +114,15 @@ npm run --workspace=backend test
 
 - `app/frontend/`: Aplicação React com Vite e Tailwind CSS.
 - `app/backend/`: Servidor Node.js com TypeScript e Express.
+
+## Lockfiles
+
+Os builds Docker usam `npm ci` com o `package-lock.json` de cada app
+(`app/backend` e `app/frontend`), porque o contexto do build é a pasta do app e
+não enxerga o lock da raiz (workspaces). Ao mudar dependências, regenere o lock
+do app num diretório isolado:
+
+```bash
+d=$(mktemp -d) && cp app/backend/package.json "$d" && (cd "$d" && npm install --package-lock-only) && cp "$d/package-lock.json" app/backend/
+# frontend: o mesmo, com --legacy-peer-deps
+```

@@ -24,3 +24,7 @@ Thumbs.db
 !.vscode/tasks.json
 !.vscode/extensions.json
 .idea
+
+# Banco SQLite do desenvolvimento nativo
+app/backend/prisma/*.db
+app/backend/prisma/*.db-journal

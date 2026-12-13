@@ -707,7 +707,13 @@ async function startServer() {
               // Ignore header parsing errors
             }
           }
-          
+
+          // O mock é servido na mesma origem do app (o token fica no localStorage).
+          // Um Content-Type text/html configurado pelo usuário viraria XSS: o
+          // sandbox isola a resposta numa origem opaca e não pode ser sobrescrito.
+          res.set('Content-Security-Policy', 'sandbox; default-src \'none\'');
+          res.set('X-Content-Type-Options', 'nosniff');
+
           const responseTime = Date.now() - requestStartTime;
           
           // Broadcast API call to SSE clients
