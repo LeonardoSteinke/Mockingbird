@@ -1,4 +1,4 @@
-FROM node:22-slim AS development
+FROM node:24-slim AS development
 
 RUN apt-get update -y \
 	&& apt-get install -y openssl ca-certificates \
@@ -7,7 +7,7 @@ RUN apt-get update -y \
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY prisma ./prisma
 COPY prisma.config.ts ./
@@ -19,7 +19,7 @@ EXPOSE 3000
 
 CMD ["sh", "-c", "node scripts/prepare-schema.js && npx prisma generate && npx prisma db push && npm run dev"]
 
-FROM node:22-slim AS build
+FROM node:24-slim AS build
 
 RUN apt-get update -y \
 	&& apt-get install -y openssl ca-certificates \
@@ -28,7 +28,7 @@ RUN apt-get update -y \
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY prisma ./prisma
 COPY prisma.config.ts ./
@@ -41,7 +41,7 @@ RUN node scripts/prepare-schema.js
 RUN npx prisma generate
 RUN npm run build
 
-FROM node:22-slim AS production
+FROM node:24-slim AS production
 
 RUN apt-get update -y \
 	&& apt-get install -y openssl ca-certificates \
@@ -51,13 +51,14 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY package*.json ./
-RUN npm install --omit=dev
+RUN npm ci --omit=dev
 
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate
 COPY --from=build /app/dist ./dist
 
+USER node
 EXPOSE 3000
 
 CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]

@@ -2,6 +2,7 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: mockingbird-postgres
+    mem_limit: 256m
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB não configurado}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER não configurado}
@@ -21,6 +22,7 @@ services:
       context: ./app/backend
       target: production
     container_name: mockingbird-backend
+    mem_limit: 384m
     environment:
       PORT: 3000
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL não configurada}
@@ -45,7 +47,10 @@ services:
       context: ./app/frontend
       args:
         VITE_API_URL: /api
+        VITE_ADSENSE_CLIENT: ${VITE_ADSENSE_CLIENT:-}
+        VITE_ADSENSE_LOGIN_SLOT: ${VITE_ADSENSE_LOGIN_SLOT:-}
     container_name: mockingbird-frontend
+    mem_limit: 64m
     expose: ["80"]
     depends_on:
       backend:

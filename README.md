@@ -81,6 +81,27 @@ Serviços:
 - Backend: http://localhost:3000
 - Postgres: localhost:5432 (db: mockingbird)
 
+## AdSense na tela de login
+
+O bloco de anúncio aparece somente na tela de login/cadastro. Para configurar,
+adicione ao `.env` local os dados fornecidos pelo AdSense (não versione esse
+arquivo):
+
+```env
+VITE_ADSENSE_CLIENT=ca-pub-SEU_ID
+VITE_ADSENSE_LOGIN_SLOT=ID_DO_BLOCO
+```
+
+Depois reconstrua o frontend para aplicar as variáveis:
+
+```bash
+docker compose up -d --build frontend
+```
+
+Com o ID do cliente preenchido e o ID do bloco vazio, o script do AdSense é
+carregado na tela de login para verificação do site, mas nenhum espaço de anúncio
+é exibido. O banner aparece quando ambos os IDs estiverem configurados.
+
 ## Testes
 
 O backend inclui testes automatizados com Jest. Para executá-los:
@@ -93,3 +114,15 @@ npm run --workspace=backend test
 
 - `app/frontend/`: Aplicação React com Vite e Tailwind CSS.
 - `app/backend/`: Servidor Node.js com TypeScript e Express.
+
+## Lockfiles
+
+Os builds Docker usam `npm ci` com o `package-lock.json` de cada app
+(`app/backend` e `app/frontend`), porque o contexto do build é a pasta do app e
+não enxerga o lock da raiz (workspaces). Ao mudar dependências, regenere o lock
+do app num diretório isolado:
+
+```bash
+d=$(mktemp -d) && cp app/backend/package.json "$d" && (cd "$d" && npm install --package-lock-only) && cp "$d/package-lock.json" app/backend/
+# frontend: o mesmo, com --legacy-peer-deps
+```
