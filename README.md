@@ -81,6 +81,27 @@ Serviços:
 - Backend: http://localhost:3000
 - Postgres: localhost:5432 (db: mockingbird)
 
+## AdSense na tela de login
+
+O bloco de anúncio aparece somente na tela de login/cadastro. Para configurar,
+adicione ao `.env` local os dados fornecidos pelo AdSense (não versione esse
+arquivo):
+
+```env
+VITE_ADSENSE_CLIENT=ca-pub-SEU_ID
+VITE_ADSENSE_LOGIN_SLOT=ID_DO_BLOCO
+```
+
+Depois reconstrua o frontend para aplicar as variáveis:
+
+```bash
+docker compose up -d --build frontend
+```
+
+Com o ID do cliente preenchido e o ID do bloco vazio, o script do AdSense é
+carregado na tela de login para verificação do site, mas nenhum espaço de anúncio
+é exibido. O banner aparece quando ambos os IDs estiverem configurados.
+
 ## Testes
 
 O backend inclui testes automatizados com Jest. Para executá-los:

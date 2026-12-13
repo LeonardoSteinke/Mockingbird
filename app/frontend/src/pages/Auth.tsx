@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { motion } from "framer-motion";
 import { useTheme } from "@/hooks/use-theme";
+import { AdSenseBanner } from "@/components/AdSenseBanner";
 import { Check, X } from "lucide-react";
 
 const calculatePasswordStrength = (password: string): { strength: number; level: string; color: string } => {
@@ -229,6 +230,8 @@ export default function AuthPage() {
         >
           {isSignUp ? t('already_have_account', language) : t('dont_have_account', language)}
         </button>
+
+        <AdSenseBanner />
       </motion.div>
     </div>
   );

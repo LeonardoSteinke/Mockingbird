@@ -45,6 +45,8 @@ services:
       context: ./app/frontend
       args:
         VITE_API_URL: /api
+        VITE_ADSENSE_CLIENT: ${VITE_ADSENSE_CLIENT:-}
+        VITE_ADSENSE_LOGIN_SLOT: ${VITE_ADSENSE_LOGIN_SLOT:-}
     container_name: mockingbird-frontend
     expose: ["80"]
     depends_on:
