@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 import dotenv from 'dotenv';
 import { validateEndpointPayload } from './validation.js';
+import { isBlockedMockHeader, isRegistrationOpen } from './security.js';
 
 // Only load .env file if DATABASE_URL is not already set (Docker sets it via docker-compose.yml)
 if (!process.env.DATABASE_URL) {
@@ -130,8 +131,15 @@ async function startServer() {
     }
   });
   
+  // O frontend usa isto para esconder o cadastro quando ele está fechado
+  app.get('/config', (_req, res) => {
+    res.json({ registrationOpen: isRegistrationOpen(process.env) });
+  });
+
   // Register
   app.post('/register', async (req, res) => {
+    if (!isRegistrationOpen(process.env))
+      return res.status(403).json({ error: 'Registration is closed' });
     const ip = (req.ip ?? req.socket.remoteAddress ?? 'unknown');
     if (isRateLimited(`register:${ip}`, 5, 60 * 60 * 1000))
       return res.status(429).json({ error: 'Too many registrations. Try again later.' });
@@ -701,6 +709,8 @@ async function startServer() {
           if (endpoint.headers) {
             try {
               Object.entries(configuredHeaders).forEach(([key, value]) => {
+                // endpoints salvos antes do bloqueio ainda podem ter esses nomes
+                if (isBlockedMockHeader(key)) return;
                 res.set(key, String(value));
               });
             } catch {
