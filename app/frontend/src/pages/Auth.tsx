@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getApiUrl } from "@/lib/api";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/use-auth";
 import { useLanguage, t } from "@/hooks/use-language";
@@ -42,6 +43,14 @@ export default function AuthPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [registrationOpen, setRegistrationOpen] = useState(false);
+
+  useEffect(() => {
+    fetch(`${getApiUrl()}/config`)
+      .then((res) => res.json())
+      .then((config) => setRegistrationOpen(config.registrationOpen === true))
+      .catch(() => setRegistrationOpen(false));
+  }, []);
   const { language } = useLanguage();
   const { login: authLogin, register, isLoading } = useAuth();
   const [, setLocation] = useLocation();
@@ -218,18 +227,20 @@ export default function AuthPage() {
           </form>
         </Card>
         
-        <button
-          type="button"
-          onClick={() => {
-            setIsSignUp(!isSignUp);
-            setError("");
-            setPassword("");
-            setConfirmPassword("");
-          }}
-          className="w-full mt-6 text-center text-sm text-muted-foreground hover:text-primary transition-colors"
-        >
-          {isSignUp ? t('already_have_account', language) : t('dont_have_account', language)}
-        </button>
+        {registrationOpen && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsSignUp(!isSignUp);
+              setError("");
+              setPassword("");
+              setConfirmPassword("");
+            }}
+            className="w-full mt-6 text-center text-sm text-muted-foreground hover:text-primary transition-colors"
+          >
+            {isSignUp ? t('already_have_account', language) : t('dont_have_account', language)}
+          </button>
+        )}
 
         <AdSenseBanner />
       </motion.div>

@@ -29,6 +29,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET não configurado}
       NODE_ENV: production
       ALLOWED_ORIGINS: https://seudominio.com.br,http://seudominio.com.br
+      # Cadastro fechado por padrão; ALLOW_REGISTRATION=true no .env reabre
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
     expose: ["3000"]
     depends_on:
       postgres:

@@ -1,3 +1,5 @@
+import { isBlockedMockHeader } from './security.js';
+
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS']);
 const AUTH_TYPES = new Set(['none', 'bearer', 'basic']);
 
@@ -15,6 +17,8 @@ export function validateEndpointPayload(body: unknown): string | null {
   if (payload.authType !== undefined && !AUTH_TYPES.has(String(payload.authType))) return 'Unsupported authType';
   if (payload.headers !== undefined && (payload.headers === null || Array.isArray(payload.headers) || typeof payload.headers !== 'object'))
     return 'headers must be an object';
+  const blocked = Object.keys((payload.headers ?? {}) as object).find(isBlockedMockHeader);
+  if (blocked) return `Header not allowed in mocks: ${blocked}`;
   if (payload.responses !== undefined) {
     if (!Array.isArray(payload.responses) || payload.responses.length === 0) return 'responses must contain at least one response';
     const statuses = new Set<number>();
