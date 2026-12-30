@@ -23,3 +23,7 @@ export const profileInput = z.object({
   path: ['currentPassword'],
   message: 'Required to change the password',
 });
+
+const description = text().trim().max(500).nullable().transform(value => value || null);
+export const projectInput = z.object({ name: title, description: description.default(null) });
+export const projectPatch = z.object({ name: title.optional(), description: description.optional() });

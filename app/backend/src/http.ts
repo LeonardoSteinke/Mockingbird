@@ -1,6 +1,6 @@
-import express from 'express';
+import express, { type Request } from 'express';
 import type { z } from 'zod';
-import { ApiError } from './errors.js';
+import { ApiError, notFound } from './errors.js';
 
 /** Corpo comum da API. */
 export const smallBody = express.json({ limit: '100kb' });
@@ -12,4 +12,12 @@ export function parse<T extends z.ZodType>(schema: T, data: unknown): z.output<T
   const field = issue.path.join('.') || undefined;
   const tooLarge = issue.code === 'custom' && issue.params?.tooLarge;
   throw new ApiError(tooLarge ? 'TOO_LARGE' : 'INVALID_INPUT', `${field ?? 'body'}: ${issue.message}`, field);
+}
+
+/** Id da URL; o que não couber num inteiro do banco simplesmente não existe. */
+export function idParam(req: Request, name = 'id'): number {
+  const value = String(req.params[name]);
+  const id = /^\d{1,10}$/.test(value) ? Number(value) : 0;
+  if (id < 1 || id > 2_147_483_647) throw notFound();
+  return id;
 }

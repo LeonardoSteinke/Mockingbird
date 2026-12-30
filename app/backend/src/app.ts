@@ -5,6 +5,7 @@ import { accountRoutes, publicAccountRoutes } from './accounts.js';
 import { authenticate } from './auth.js';
 import type { Config } from './config.js';
 import { ApiError, errorHandler, notFound } from './errors.js';
+import { projectRoutes } from './projects.js';
 import { RateLimiter } from './rateLimit.js';
 
 /** Monta a API sem abrir porta. `close` encerra o que ela mantém vivo. */
@@ -39,6 +40,7 @@ export function createApp(prisma: PrismaClient, config: Config) {
   // Daqui para baixo, tudo exige sessão
   app.use(authenticate(prisma, config.jwtSecret));
   app.use(accountRoutes(prisma, config));
+  app.use(projectRoutes(prisma));
   app.use(() => { throw notFound(); });
   app.use(errorHandler);
 

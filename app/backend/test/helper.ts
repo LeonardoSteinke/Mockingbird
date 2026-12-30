@@ -57,3 +57,11 @@ export async function startApi(t: TestContext, config: Partial<Config> = {}) {
 
   return { ...api, prisma, url, call, signUp };
 }
+
+export type Api = Awaited<ReturnType<typeof startApi>>;
+export type As = Awaited<ReturnType<Api['signUp']>>;
+
+export async function newProject(as: As) {
+  const { body } = await as('POST', '/projects', { name: 'Loja' });
+  return body as { id: number; token: string };
+}
