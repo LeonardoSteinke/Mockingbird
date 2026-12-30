@@ -1,0 +1,17 @@
+# Publica a porta direto, sem proxy reverso. O .env.example já liga este arquivo
+# pela variável COMPOSE_FILE. Requer Docker Compose 2.24.4 ou mais novo.
+services:
+  postgres:
+    container_name: !reset null
+  backend:
+    container_name: !reset null
+    environment:
+      ALLOWED_ORIGINS: ${ORIGEM:-http://localhost:5173}
+  frontend:
+    container_name: !reset null
+    ports: ["${PORTA:-5173}:80"]
+    volumes: ["./app/frontend/nginx.local.conf:/etc/nginx/conf.d/default.conf:ro"]
+
+networks:
+  proxy_net: !override
+    driver: bridge

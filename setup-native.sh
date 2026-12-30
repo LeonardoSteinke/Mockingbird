@@ -35,6 +35,8 @@ else
     echo "node_modules já existe, pulando npm install"
 fi
 
+[ -f .env ] || cp .env.example .env
+
 echo -e "${GREEN}✓ Backend pronto${NC}"
 echo ""
 

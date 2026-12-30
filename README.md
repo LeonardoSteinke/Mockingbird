@@ -1,128 +1,65 @@
-# Mockingbird
+<p align="center"><img src="app/frontend/public/favicon.svg" alt="" width="96"></p>
+<h1 align="center">Mockingbird</h1>
+<p align="center">A API que você precisa, antes de ela existir.</p>
+<p align="center">
+  <img src="https://img.shields.io/badge/Node-24-1f3a3d" alt="Node 24">
+  <img src="https://img.shields.io/badge/PostgreSQL-ou%20SQLite-2563eb" alt="PostgreSQL ou SQLite">
+  <a href="https://buymeacoffee.com/leonardosteinke"><img src="https://img.shields.io/badge/apoiar-um%20caf%C3%A9-ffdd00?logo=buymeacoffee&logoColor=black" alt="Apoiar com um café"></a>
+</p>
 
-Mockingbird é um simulador dinâmico de API desenvolvido como um monorepo Node.js. O projeto permite que usuários cadastrem diversos endpoints e elaborem mocks para respostas, além de alterar dinamicamente o status de resposta vindo do servidor. Isso facilita o desenvolvimento e teste de aplicações que dependem de APIs externas, simulando comportamentos variados sem necessidade de um servidor real.
+<p align="center"><img src="docs/telas/editor.png" width="760" alt="Editor do Mockingbird com endpoints de exemplo"></p>
 
-## Funcionalidades
+O Mockingbird simula APIs. Você cadastra os endpoints, escreve as respostas e troca entre sucesso e erro com um clique, sem mexer no aplicativo que está testando.
 
-- **Cadastro de Endpoints**: Adicione e configure múltiplos endpoints personalizados.
-- **Mocks Dinâmicos**: Crie respostas mockadas para simular diferentes cenários.
-- **Alteração de Status**: Modifique dinamicamente o código de status HTTP das respostas.
-- **Interface Web**: Frontend em React com Tailwind CSS para gerenciamento visual.
-- **Backend Robusto**: Servidor Node.js com TypeScript para processamento das simulações.
+*Self-hosted API mock server: define endpoints, keep several responses for each and switch between them at runtime.*
 
-## Instalação e Execução
+## O que ele faz
 
-### Opção 1: Docker (Recomendado para produção)
+- **Responde como a API real:** método, caminho, status, corpo, cabeçalhos e atraso de até 30 segundos.
+- **Guarda vários cenários:** cada endpoint tem uma resposta por status, e você escolhe a ativa.
+- **Exige autenticação, se quiser:** Bearer ou Basic, para testar o login do seu aplicativo.
+- **Mostra as chamadas ao vivo** no console de API.
+- **Separa por projeto:** cada um com seu endereço.
 
-**Requisitos:** Docker e Docker Compose
+## Instalar
 
-```bash
-docker compose up --build
-```
-
-**Acesso:**
-- Frontend: http://localhost:5173
-- Backend: http://localhost:3000
-- Banco: PostgreSQL (localhost:5432)
-
-### Opção 2: Desenvolvimento Nativo (SQLite)
-
-**Requisitos:** Node.js 22+
-
-#### Setup Rápido
-```bash
-./setup-native.sh
-```
-
-#### Setup Manual
-
-1. **Backend:**
-```bash
-cd app/backend
-npm install
-npm run dev
-```
-
-2. **Frontend (em outro terminal):**
-```bash
-cd app/frontend
-npm install
-npm run dev
-```
-
-**Acesso:**
-- Frontend: http://localhost:5173
-- Backend: http://localhost:3000
-- Banco: SQLite (app/backend/prisma/dev.db)
-
-### Diferenças
-
-| Aspecto | Docker | Nativo |
-|--------|--------|--------|
-| Banco de Dados | PostgreSQL | SQLite |
-| Setup | `docker compose up` | `./setup-native.sh` |
-| Isolamento | Total | Do sistema |
-| Para produção | ✅ | ❌ |
-| Para desenvolvimento | ✅ | ✅ (recomendado) |
-
----
-
-## Documentação Completa
-
-Veja [SETUP.md](./SETUP.md) para instruções detalhadas e troubleshooting.
+Precisa de Docker com Compose 2.24.4 ou mais novo.
 
 ```bash
+git clone https://github.com/LeonardoSteinke/Mockingbird && cd Mockingbird
 cp .env.example .env
-docker compose up --build
+sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/; s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 16)/; s/^ALLOW_REGISTRATION=.*/ALLOW_REGISTRATION=true/" .env
+docker compose up -d --build
 ```
 
-Serviços:
-- Frontend: http://localhost:5173
-- Backend: http://localhost:3000
-- Postgres: localhost:5432 (db: mockingbird)
+Abra `http://localhost:5173`, crie a conta e depois [feche o cadastro](docs/INSTALACAO.md#primeiro-acesso).
 
-## AdSense na tela de login
+### Usar um mock
 
-O bloco de anúncio aparece somente na tela de login/cadastro. Para configurar,
-adicione ao `.env` local os dados fornecidos pelo AdSense (não versione esse
-arquivo):
-
-```env
-VITE_ADSENSE_CLIENT=ca-pub-SEU_ID
-VITE_ADSENSE_LOGIN_SLOT=ID_DO_BLOCO
-```
-
-Depois reconstrua o frontend para aplicar as variáveis:
+Copie o endereço do projeto no topo da tela e acrescente o caminho do endpoint:
 
 ```bash
-docker compose up -d --build frontend
+curl http://localhost:5173/api/mock/TOKEN_DO_PROJETO/pedidos
 ```
 
-Com o ID do cliente preenchido e o ID do bloco vazio, o script do AdSense é
-carregado na tela de login para verificação do site, mas nenhum espaço de anúncio
-é exibido. O banner aparece quando ambos os IDs estiverem configurados.
+## Documentação
 
-## Testes
+| Guia | O que tem |
+|---|---|
+| [Instalação](docs/INSTALACAO.md) | configuração, HTTPS, anúncios, backup e problemas comuns |
+| [Desenvolvimento](docs/DESENVOLVIMENTO.md) | rodar sem Docker, testes e dependências |
 
-O backend inclui testes automatizados com Jest. Para executá-los:
+## Bom saber
 
-```bash
-npm run --workspace=backend test
-```
+- **O endereço do mock é público** para quem tiver o token do projeto. Não ponha dados reais nas respostas.
+- **Alguns cabeçalhos são bloqueados** nos mocks, como `Set-Cookie`, porque eles usam o mesmo domínio do app.
 
-## Estrutura do Projeto
+## Feito com
 
-- `app/frontend/`: Aplicação React com Vite e Tailwind CSS.
-- `app/backend/`: Servidor Node.js com TypeScript e Express.
+Node 24, Express 5, Prisma e PostgreSQL no servidor; React 19, Vite e Tailwind na interface.
 
-## Lockfiles
+## Apoiar
 
-Os builds Docker usam `npm ci` com o `package-lock.json` de cada app
-(`app/backend` e `app/frontend`), porque o contexto do build é a pasta do app e
-não enxerga o lock da raiz (workspaces). Ao mudar dependências, regenere o lock
-do app num diretório isolado:
+O Mockingbird é gratuito. Se ele for útil para você, um café ajuda a mantê-lo:
 
-```bash
-d=$(mktemp -d) && cp app/backend/package.json "$d" && (cd "$d" && npm install --package-lock-only) && cp "$d/package-lock.json" app/backend/
-# frontend: o mesmo, com --legacy-peer-deps
-```
+<a href="https://buymeacoffee.com/leonardosteinke"><img src="https://img.shields.io/badge/Me%20pague%20um%20caf%C3%A9-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Me pague um café"></a>
