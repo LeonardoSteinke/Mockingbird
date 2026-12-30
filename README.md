@@ -3,6 +3,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/node-24-1f3a3d" alt="Node 24">
   <img src="https://img.shields.io/badge/PostgreSQL-ou%20SQLite-1f3a3d" alt="PostgreSQL ou SQLite">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-d9603b" alt="Licença MIT"></a>
   <a href="https://buymeacoffee.com/leonardosteinke"><img src="https://img.shields.io/badge/apoiar-um%20caf%C3%A9-ffdd00?logo=buymeacoffee&logoColor=black" alt="Apoiar com um café"></a>
 </p>
 
@@ -86,4 +87,4 @@ O Mockingbird é gratuito. Se ele adiantou a sua entrega, um café ajuda a mant�
 
 ## Licença
 
-Ainda não definida. Para reutilizar o código, [fale comigo](https://github.com/LeonardoSteinke/Mockingbird/issues) antes.
+[MIT](LICENSE).
