@@ -1,28 +1,17 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+// Prepara o SQLite do desenvolvimento: gera o schema a partir do oficial, que é
+// o do PostgreSQL.
+// Com PostgreSQL não há nada a fazer: valem as migrações.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const file = name => fileURLToPath(new URL(`../prisma/${name}`, import.meta.url));
 
-const schemaPath = join(__dirname, '..', 'prisma', 'schema.prisma');
-const databaseUrl = process.env.DATABASE_URL || '';
+if (!process.env.DATABASE_URL) dotenv.config({ quiet: true });
+const url = process.env.DATABASE_URL || 'file:./prisma/dev.db';
 
-// Detecta o provider baseado na DATABASE_URL
-const provider = databaseUrl.startsWith('postgresql://') ? 'postgresql' : 'sqlite';
-
-// Lê o schema atual
-let schema = readFileSync(schemaPath, 'utf8');
-
-// Substitui o provider
-if (provider === 'postgresql') {
-  schema = schema.replace(/provider\s*=\s*"sqlite"/, 'provider = "postgresql"');
-} else {
-  schema = schema.replace(/provider\s*=\s*"postgresql"/, 'provider = "sqlite"');
+if (!/^postgres(ql)?:\/\//.test(url)) {
+  const schema = readFileSync(file('schema.prisma'), 'utf8');
+  writeFileSync(file('schema.sqlite.prisma'), schema.replace('provider = "postgresql"', 'provider = "sqlite"'));
 }
-
-// Escreve de volta
-writeFileSync(schemaPath, schema);
-
-console.log(`✓ Schema configurado para: ${provider}`);

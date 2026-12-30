@@ -13,7 +13,7 @@ COPY prisma ./prisma
 COPY prisma.config.ts ./
 COPY scripts ./scripts
 
-COPY tsconfig.json babel.config.cjs jest.config.cjs ./
+COPY tsconfig.json ./
 
 EXPOSE 3000
 
@@ -33,7 +33,7 @@ RUN npm ci
 COPY prisma ./prisma
 COPY prisma.config.ts ./
 COPY scripts ./scripts
-COPY tsconfig.json babel.config.cjs jest.config.cjs ./
+COPY tsconfig.json ./
 COPY src ./src
 
 ENV DATABASE_URL=postgresql://mockingbird:mockingbird@localhost:5432/mockingbird?schema=public
