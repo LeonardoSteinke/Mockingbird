@@ -46,5 +46,9 @@
     "supertest": "^7.2.2",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "mysql2": "^3.27.0",
+    "effect": "^3.22.6"
   }
 }

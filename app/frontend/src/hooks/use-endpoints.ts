@@ -31,17 +31,12 @@ export function useCreateEndpoint() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async ({ projectId, skipDuplicateCheck, ...data }: InsertEndpoint & { projectId: number; skipDuplicateCheck?: boolean }) => {
+    mutationFn: async ({ projectId, ...data }: InsertEndpoint & { projectId: number }) => {
       const url = buildUrl(api.endpoints.create.path, { projectId });
       // Clean up empty headers
       const cleanedData = {
         ...data,
         headers: data.headers || {},
-      };
-      
-      const bodyData = {
-        ...cleanedData,
-        ...(skipDuplicateCheck && { skipDuplicateCheck: true }),
       };
       
       const res = await fetch(url, {
@@ -50,7 +45,7 @@ export function useCreateEndpoint() {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`,
         },
-        body: JSON.stringify(bodyData),
+        body: JSON.stringify(cleanedData),
       });
       
       if (!res.ok) {
@@ -151,38 +146,6 @@ export function useDeleteEndpoint() {
       toast({
         title: t('endpoint_deleted_success', language),
         description: t('endpoint_removed_successfully', language),
-        variant: "success",
-      });
-    },
-  });
-}
-
-export function useDuplicateEndpoint() {
-  const { token } = useAuth();
-  const { language } = useLanguage();
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-
-  return useMutation({
-    mutationFn: async ({ id, projectId }: { id: number; projectId: number }) => {
-      const url = `${buildUrl(api.endpoints.list.path, { projectId })}/${id}/duplicate`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-      });
-      if (!res.ok) throw new Error("Failed to duplicate endpoint");
-      return res.json();
-    },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ 
-        queryKey: [api.endpoints.list.path, variables.projectId] 
-      });
-      toast({
-        title: t('endpoint_duplicated', language),
-        description: t('endpoint_copy_created', language),
         variant: "success",
       });
     },

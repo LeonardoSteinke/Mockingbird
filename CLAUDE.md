@@ -88,7 +88,7 @@ Single-file server at `app/backend/src/server.ts` containing all routes:
 - Project CRUD: `/projects`
 - Endpoint CRUD: `/projects/:projectId/endpoints`
 - Mock serving: `/mock/:projectToken/*` - dynamically serves configured responses
-- SSE logs: `/api/logs/:projectToken` - real-time API call monitoring
+- SSE logs: `/api/logs/:projectToken` - real-time API call monitoring, owner only (JWT in `Authorization`, so the frontend reads it with `fetch`, not `EventSource`)
 
 **Database:** Prisma ORM with automatic provider detection (PostgreSQL for Docker, SQLite for native dev). The `scripts/prepare-schema.js` script modifies the schema provider based on environment.
 

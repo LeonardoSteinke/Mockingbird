@@ -28,7 +28,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL não configurada}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET não configurado}
       NODE_ENV: production
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://seudominio.com.br,http://seudominio.com.br}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
       # Cadastro fechado por padrão; ALLOW_REGISTRATION=true no .env reabre
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
     expose: ["3000"]

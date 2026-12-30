@@ -13,6 +13,5 @@ export default defineConfig({
   },
   server: {
     host: true,
-    allowedHosts: ['mock.exemplo.dev', 'seudominio.com.br'],
   },
 })

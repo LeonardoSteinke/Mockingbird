@@ -75,7 +75,7 @@ async function startServer() {
   }, 15 * 60 * 1000);
   rateLimitCleanup.unref();
 
-  const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? 'https://seudominio.com.br,http://seudominio.com.br,http://localhost:5173')
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? 'http://localhost:5173')
     .split(',').map(s => s.trim());
 
   const corsOptions: cors.CorsOptions = {
@@ -102,6 +102,8 @@ async function startServer() {
     next();
   });
   app.use(express.json({ limit: '1mb' }));
+  // Sem corpo, o Express 5 deixa req.body indefinido e as rotas quebrariam com 500
+  app.use((req, _res, next) => { req.body ??= {}; next(); });
 
   
   // Middleware de auth
@@ -170,11 +172,11 @@ async function startServer() {
       return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
 
     const { login, password } = req.body;
-    if (!login || !password)
+    if (typeof login !== 'string' || typeof password !== 'string' || !login || !password)
       return res.status(400).json({ error: 'login and password are required' });
 
     try {
-      const user = await prisma.user.findUnique({ where: { login: String(login).trim().toLowerCase() } });
+      const user = await prisma.user.findUnique({ where: { login: login.trim().toLowerCase() } });
       if (!user || !(await bcrypt.compare(password, user.password))) {
         return res.status(401).json({ error: 'Invalid credentials' });
       }
@@ -347,7 +349,7 @@ async function startServer() {
   // Criar endpoint
   app.post('/projects/:projectId/endpoints', authenticate, async (req: any, res) => {
     const { projectId } = req.params;
-    const { path, method, name, authType, authValue, statusCode, delay, headers, responseBody, responses, activeResponseStatusCode, skipDuplicateCheck } = req.body;
+    const { path, method, name, authType, authValue, statusCode, delay, headers, responseBody, responses, activeResponseStatusCode } = req.body;
 
     const validationError = validateEndpointPayload(req.body);
     if (validationError) return res.status(400).json({ error: validationError });
@@ -358,20 +360,16 @@ async function startServer() {
       });
       if (!project) return res.status(404).json({ error: 'Project not found' });
   
-      // Check if an endpoint with the same method and path already exists (skip if duplicating)
-      if (!skipDuplicateCheck) {
-        const existingEndpoint = await prisma.endpoint.findFirst({
-          where: {
-            projectId: Number(projectId),
-            method: String(method || 'GET').toUpperCase(),
-            path,
-          },
-        });
-        if (existingEndpoint) {
-          return res.status(409).json({ 
-            error: 'An endpoint with this method and path already exists in this project' 
-          });
-        }
+      // Check if an endpoint with the same method and path already exists
+      const existingEndpoint = await prisma.endpoint.findFirst({
+        where: {
+          projectId: Number(projectId),
+          method: String(method || 'GET').toUpperCase(),
+          path,
+        },
+      });
+      if (existingEndpoint) {
+        return res.status(409).json({ error: 'An endpoint with this method and path already exists in this project' });
       }
 
       // Get the current max order value
@@ -426,7 +424,7 @@ async function startServer() {
       const existingEndpoint = await prisma.endpoint.findFirst({
         where: {
           projectId: Number(projectId),
-          method: method || 'GET',
+          method: String(method || 'GET').toUpperCase(),
           path,
           NOT: {
             id: Number(id),
@@ -470,60 +468,6 @@ async function startServer() {
     } catch (error) {
       console.error('Error updating endpoint:', error);
       res.status(500).json({ error: 'Failed to update endpoint' });
-    }
-  });
-  
-  // Duplicar endpoint
-  app.post('/projects/:projectId/endpoints/:id/duplicate', authenticate, async (req: any, res) => {
-    const { projectId, id } = req.params;
-    try {
-      const project = await prisma.project.findFirst({
-        where: { id: Number(projectId), userId: req.user.id },
-      });
-      if (!project) return res.status(404).json({ error: 'Project not found' });
-  
-      // Find the endpoint to duplicate
-      const originalEndpoint = await prisma.endpoint.findFirst({
-        where: { id: Number(id), projectId: Number(projectId) },
-        include: { responses: true },
-      });
-      if (!originalEndpoint) return res.status(404).json({ error: 'Endpoint not found' });
-  
-      // Get the current max order value
-      const maxOrderEndpoint = await prisma.endpoint.findFirst({
-        where: { projectId: Number(projectId) },
-        orderBy: { order: 'desc' },
-      });
-      const nextOrder = (maxOrderEndpoint?.order || 0) + 1;
-  
-      // Create a copy of the endpoint with a new name
-      const duplicatedEndpoint = await prisma.endpoint.create({
-        data: {
-          path: originalEndpoint.path,
-          method: originalEndpoint.method,
-          name: `${originalEndpoint.name} (Copy)`,
-          authType: originalEndpoint.authType,
-          authValue: originalEndpoint.authValue,
-          statusCode: originalEndpoint.statusCode,
-          delay: originalEndpoint.delay,
-          headers: originalEndpoint.headers,
-          responseBody: originalEndpoint.responseBody,
-          activeResponseStatusCode: originalEndpoint.activeResponseStatusCode,
-          order: nextOrder,
-          projectId: Number(projectId),
-          responses: {
-            create: originalEndpoint.responses.map(r => ({
-              statusCode: r.statusCode,
-              responseBody: r.responseBody,
-            })),
-          },
-        },
-        include: { responses: true },
-      });
-      res.json(duplicatedEndpoint);
-    } catch (error) {
-      console.error('Error duplicating endpoint:', error);
-      res.status(500).json({ error: 'Failed to duplicate endpoint' });
     }
   });
   
@@ -580,18 +524,19 @@ async function startServer() {
   });
   
   // SSE endpoint for real-time API call logs
-  app.get('/api/logs/:projectToken', async (req, res) => {
+  app.get('/api/logs/:projectToken', authenticate, async (req: any, res) => {
     const { projectToken } = req.params;
 
-    // Verify project token exists — prevents subscribing to arbitrary streams
-    const project = await prisma.project.findUnique({ where: { token: projectToken } });
+    // Só o dono: o token do projeto circula com quem consome o mock, e os logs
+    // trazem o corpo das chamadas de todos
+    const project = await prisma.project.findFirst({ where: { token: projectToken, userId: req.user.id } });
     if (!project) return res.status(404).json({ error: 'Project not found' });
 
     // Set headers for SSE
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
-    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
   
     // Add this client to the list for this project
@@ -735,7 +680,7 @@ async function startServer() {
             statusCode: response.statusCode,
             responseTime,
             projectToken,
-            requestBody: req.body || null,
+            requestBody: Object.keys(req.body ?? {}).length ? req.body : null,
             responseBody: responseBody,
           });
           
@@ -757,7 +702,7 @@ async function startServer() {
             statusCode: 500,
             responseTime,
             projectToken,
-            requestBody: req.body || null,
+            requestBody: Object.keys(req.body ?? {}).length ? req.body : null,
             responseBody: errorResponse,
           });
           res.status(500).json(errorResponse);
@@ -773,7 +718,7 @@ async function startServer() {
           statusCode: 404,
           responseTime,
           projectToken,
-          requestBody: req.body || null,
+          requestBody: Object.keys(req.body ?? {}).length ? req.body : null,
           responseBody: errorResponse,
         });
         res.status(404).json(errorResponse);
@@ -789,7 +734,7 @@ async function startServer() {
         statusCode: 500,
         responseTime,
         projectToken,
-        requestBody: req.body || null,
+        requestBody: Object.keys(req.body ?? {}).length ? req.body : null,
         responseBody: errorResponse,
       });
       res.status(500).json(errorResponse);

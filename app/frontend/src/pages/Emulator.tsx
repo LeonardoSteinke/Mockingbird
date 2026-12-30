@@ -579,7 +579,7 @@ export default function EmulatorPage() {
           initialData={duplicateSourceEndpoint ? {
             name: `${duplicateSourceEndpoint.name} (copy)`,
             method: duplicateSourceEndpoint.method,
-            path: duplicateSourceEndpoint.path,
+            path: `${duplicateSourceEndpoint.path.replace(/\/$/, "")}-copy`,
           } : undefined}
         />
       </motion.div>

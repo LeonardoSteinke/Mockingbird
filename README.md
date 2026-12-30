@@ -71,7 +71,7 @@ Abra `http://localhost:5173`, crie a conta e depois [feche o cadastro](docs/INST
 
 ## Bom saber
 
-- **O endereço do mock é público** para quem tiver o token do projeto. Não ponha dados reais nas respostas.
+- **O endereço do mock é público** para quem tiver o token do projeto. Não ponha dados reais nas respostas. Já o histórico de chamadas só aparece para o dono, com login.
 - **Alguns cabeçalhos são bloqueados** nos mocks, como `Set-Cookie`, porque eles usam o mesmo domínio do app.
 - **O cadastro começa fechado.** A instalação acima abre para a primeira conta; feche em seguida.
 

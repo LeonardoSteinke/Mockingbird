@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useLanguage, t } from "@/hooks/use-language";
+import { useAuth } from "@/hooks/use-auth";
 import { getApiUrl } from "@/lib/api";
+import { readEventStream } from "@/lib/event-stream";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -38,38 +40,18 @@ interface ApiConsoleProps {
 export function ApiConsole({ projectToken, isOpen, onClose }: ApiConsoleProps) {
   const { language } = useLanguage();
   const { toast } = useToast();
+  const { token } = useAuth();
   const [logs, setLogs] = useState<ApiCallLog[]>([]);
   const [selectedLog, setSelectedLog] = useState<ApiCallLog | null>(null);
-  const eventSourceRef = useRef<EventSource | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isOpen || !projectToken) {
-      // Close existing connection if console is closed
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-        eventSourceRef.current = null;
-      }
-      return;
-    }
+    if (!isOpen || !projectToken || !token) return;
 
-    // Connect to SSE endpoint
-    const baseUrl = getApiUrl();
-    const url = `${baseUrl}/api/logs/${projectToken}`;
-    const eventSource = new EventSource(url);
-    eventSourceRef.current = eventSource;
-
-    eventSource.onmessage = (event) => {
+    const controller = new AbortController();
+    readEventStream(`${getApiUrl()}/api/logs/${projectToken}`, token, (message) => {
       try {
-        const data = JSON.parse(event.data);
-        
-        console.log('SSE message received:', data);
-        
-        // Skip initial connection message
-        if (data.type === 'connected') {
-          return;
-        }
-        
+        const data = JSON.parse(message);
         const newLog: ApiCallLog = {
           id: data.id,
           timestamp: new Date(data.timestamp),
@@ -82,8 +64,6 @@ export function ApiConsole({ projectToken, isOpen, onClose }: ApiConsoleProps) {
           responseBody: data.responseBody,
         };
         
-        console.log('New log added:', newLog);
-        
         setLogs((prev) => [newLog, ...prev].slice(0, 100)); // Keep only last 100 logs
         
         // Auto-scroll to top for new logs
@@ -95,17 +75,10 @@ export function ApiConsole({ projectToken, isOpen, onClose }: ApiConsoleProps) {
       } catch (error) {
         console.error('Error parsing SSE message:', error);
       }
-    };
+    }, controller.signal);
 
-    eventSource.onerror = (error) => {
-      console.error('SSE connection error:', error);
-      eventSource.close();
-    };
-
-    return () => {
-      eventSource.close();
-    };
-  }, [isOpen, projectToken]);
+    return () => controller.abort();
+  }, [isOpen, projectToken, token]);
 
   const clearLogs = () => {
     setLogs([]);
