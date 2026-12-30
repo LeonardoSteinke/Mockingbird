@@ -31,7 +31,8 @@ cd app/frontend && npm run dev
 **Docker (PostgreSQL):**
 
 ```bash
-docker compose up --build
+cp .env.example .env   # see docs/INSTALACAO.md
+docker compose up -d --build
 ```
 
 ### Testing
@@ -111,4 +112,4 @@ Single-file server at `app/backend/src/server.ts` containing all routes:
 | ----------- | ------------------------------- | --------------------------- |
 | Database    | PostgreSQL                      | SQLite                      |
 | DB Location | Container                       | `app/backend/prisma/dev.db` |
-| Ports       | 3000 (backend), 5173 (frontend) | Same                        |
+| Ports       | 5173 (site and /api)            | 3000, 5173                      |
