@@ -1,13 +1,21 @@
 import type { PrismaClient } from '@prisma/client';
 import cors from 'cors';
 import express from 'express';
+import { accountRoutes, publicAccountRoutes } from './accounts.js';
+import { authenticate } from './auth.js';
 import type { Config } from './config.js';
 import { ApiError, errorHandler, notFound } from './errors.js';
+import { RateLimiter } from './rateLimit.js';
 
-/** Monta a API sem abrir porta. */
+/** Monta a API sem abrir porta. `close` encerra o que ela mantém vivo. */
 export function createApp(prisma: PrismaClient, config: Config) {
   const app = express();
   app.set('trust proxy', 1);
+
+  const limits = {
+    login: new RateLimiter(10, 15 * 60 * 1000),
+    register: new RateLimiter(5, 60 * 60 * 1000),
+  };
 
   app.use((_req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
   const isAllowed = (origin: string | undefined) => !origin || config.allowedOrigins.includes(origin);
@@ -26,8 +34,17 @@ export function createApp(prisma: PrismaClient, config: Config) {
       res.status(503).json({ status: 'error' });
     }
   });
+  app.use(publicAccountRoutes(prisma, config, limits));
+
+  // Daqui para baixo, tudo exige sessão
+  app.use(authenticate(prisma, config.jwtSecret));
+  app.use(accountRoutes(prisma, config));
   app.use(() => { throw notFound(); });
   app.use(errorHandler);
 
-  return app;
+  const close = () => {
+    limits.login.close();
+    limits.register.close();
+  };
+  return { app, close };
 }

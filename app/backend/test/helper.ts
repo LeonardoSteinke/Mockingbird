@@ -8,17 +8,19 @@ import type { Config } from '../src/config.js';
 import { createPrisma } from '../src/db.js';
 
 export const ORIGIN = 'http://site.test';
+export const PASSWORD = 'uma-senha-longa';
 
 /** Sobe a API numa porta livre, com um SQLite só deste teste. */
 export async function startApi(t: TestContext, config: Partial<Config> = {}) {
   const folder = mkdtempSync(join(tmpdir(), 'mockingbird-'));
   copyFileSync('prisma/test.db', join(folder, 'test.db'));
   const prisma = await createPrisma(`file:${join(folder, 'test.db')}`);
-  const app = createApp(prisma, { jwtSecret: 'segredo', allowedOrigins: [ORIGIN], registrationOpen: true, ...config });
-  const server = app.listen(0, '127.0.0.1');
+  const api = createApp(prisma, { jwtSecret: 'segredo', allowedOrigins: [ORIGIN], registrationOpen: true, ...config });
+  const server = api.app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   t.after(async () => {
+    api.close();
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
     await prisma.$disconnect();
@@ -42,5 +44,16 @@ export async function startApi(t: TestContext, config: Partial<Config> = {}) {
     return { status: res.status, headers: res.headers, text, body: json };
   };
 
-  return { prisma, url, call };
+  /** Conta nova; devolve uma função que chama a API como ela. */
+  let accounts = 0;
+  const signUp = async () => {
+    const user = await prisma.user.create({ data: { login: `conta${++accounts}`, name: 'Conta', password: 'x' } });
+    const { signToken } = await import('../src/auth.js');
+    const token = signToken(user, 'segredo');
+    const as = (method: string, path: string, body?: unknown, headers?: Record<string, string>) =>
+      call(method, path, body, token, headers);
+    return Object.assign(as, { token, user });
+  };
+
+  return { ...api, prisma, url, call, signUp };
 }
