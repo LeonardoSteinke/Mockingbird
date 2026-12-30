@@ -132,4 +132,5 @@ Salvar: a troca de resposta e os campos curtos valem na hora; o **corpo** tem Sa
 - Portas: back 3100, front 5190, banco 5490, UX 5180, revisão 5199. Só em `127.0.0.1`.
 - Máquina pequena (2 núcleos, ~4 GB livres): um Docker build ou navegador por vez; comandos longos em segundo plano.
 - Commits pequenos, só dos seus arquivos (`git add <caminhos>`), sem `push`. Final da mensagem: `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
+- **O histórico conta a construção**, em ordem: cada commit é um passo completo, que monta e passa nos testes, com os testes daquele passo junto. Título `tipo(área): o que passa a existir`, em português, até 72 letras (`feat(api): troca da resposta ativa com uma chamada`); tipos `feat`, `fix`, `refactor`, `test`, `docs`, `build`; áreas `api`, `banco`, `site`, `design`. Corpo curto só quando houver um porquê. Nada de "ajustes", "wip" ou commit gigante: erro de um passo seu ainda não entregue entra no próprio passo.
 - Donos: back `app/backend/`; front `app/frontend/`; UX `docs/refazer/`. Raiz e `docs/*.md`: coordenação.
