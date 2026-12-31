@@ -33,8 +33,8 @@ export const isPrismaError = (error: unknown, code: string) =>
 
 function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
-  // Registro apagado por outra aba entre a conferência e a gravação
-  if (isPrismaError(error, 'P2025')) return notFound();
+  // Registro, ou o projeto dele, apagado por outra aba entre a conferência e a gravação
+  if (isPrismaError(error, 'P2025') || isPrismaError(error, 'P2003')) return notFound();
   if (error instanceof Error && 'status' in error) {
     if (error.status === 413) return new ApiError('TOO_LARGE', 'Request body is too large');
     if (typeof error.status === 'number' && error.status < 500)

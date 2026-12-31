@@ -173,3 +173,20 @@ test('rotas e respostas de outra conta não existem', async t => {
   assert.deepEqual((await owner('GET', `/projects/${id}/routes`)).body, [route]);
   assert.equal((await owner('DELETE', `/routes/${route.id}`)).status, 204);
 });
+
+test('criar rota ou importar num projeto apagado no meio é 404', async t => {
+  const { prisma, signUp } = await startApi(t);
+  const as = await signUp();
+  const { findMany } = prisma.endpoint;
+  const content = JSON.stringify({ mockingbird: 1, routes: [{ method: 'GET', path: '/a' }] });
+  for (const [path, body] of [['routes', { method: 'GET', path: '/a' }], ['import', { content }]] as const) {
+    const project = await newProject(as);
+    prisma.endpoint.findMany = (async (args: any) => {
+      prisma.endpoint.findMany = findMany;
+      await prisma.project.delete({ where: { id: project.id } });
+      return findMany(args);
+    }) as any;
+    const answer = await as('POST', `/projects/${project.id}/${path}`, body);
+    assert.deepEqual([answer.status, answer.body.code], [404, 'NOT_FOUND'], path);
+  }
+});
