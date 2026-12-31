@@ -81,9 +81,9 @@ A troca é otimista: muda na tela, chama `PUT /routes/:id/active` e, se falhar, 
 
 **Botões.** Principal cheio, secundário com contorno, terciário só texto. No máximo um cheio por área. Destrutivo cheio só dentro da confirmação.
 
-**Aviso.** Um por vez, embaixo ao centro, `role="status"`. 4 s; 10 s com Desfazer; espera se houver mouse ou foco em cima. Sem contagem na tela. `Ctrl Z` fora de campo aciona Desfazer. Erro de ação usa o mesmo aviso, com 10 s.
+**Aviso.** Embaixo ao centro, `role="status"`, no máximo dois empilhados: um aviso comum nunca descarta outro que tenha ação, e o de alteração feita em outra janela fica até ser fechado. 4 s; 10 s com Desfazer; espera se houver mouse ou foco em cima. Sem contagem na tela. `Ctrl Z` fora de campo aciona Desfazer. Erro de ação usa o mesmo aviso, com 10 s.
 
-**Apagar e desfazer.** O `DELETE` sai na hora. Desfazer recria com `POST` e, se for o caso, refaz `active` e a ordem. Apagar a resposta ativa avisa qual assumiu. Com uma só resposta, o botão fica desligado e o `title` explica.
+**Apagar e desfazer.** O `DELETE` sai na hora. Desfazer recria com `POST` e, se for o caso, refaz `active` e a ordem. Apagar a resposta ativa avisa qual assumiu. Com uma só resposta, o botão fica desligado e um texto visível explica. Os desfazeres formam uma pilha: `Ctrl Z` repetido volta um a um.
 
 **Diálogo.** `<dialog>` modal nativo ou Radix: foco preso, `Esc` e toque fora fecham, foco volta a quem abriu. 520 px; no celular, folha presa embaixo. Foco inicial: primeiro campo, ou Cancelar em ação destrutiva.
 
@@ -91,7 +91,7 @@ A troca é otimista: muda na tela, chama `PUT /routes/:id/active` e, se falhar, 
 
 **Reordenar.** Arrastar com o mouse; `Alt ↑/↓` com a rota em foco; Mover no menu, para o toque. Desligado com filtro ativo. A nova posição é anunciada.
 
-**Chamadas.** Código, método, caminho, hora. Mais nova em cima. Com a lista rolada, ela não pula: aparece “3 chamadas novas”, que leva ao topo. Sem rota: linha extra com Criar rota. O detalhe toma o lugar da lista, e a coluna vai de 344 para 468 px.
+**Chamadas.** Código, método, caminho, hora. Mais nova em cima. Com a lista rolada, ela não pula: aparece “3 chamadas novas”, que leva ao topo. Sem rota: linha extra com Criar rota, que vira Abrir rota quando já houver uma que atenda. O detalhe toma o lugar da lista, e a coluna vai de 344 para 468 px.
 `EventSource` não manda `Authorization`: ler o SSE com `fetch`. Ao reconectar, buscar o histórico outra vez para cobrir o intervalo. Enquanto isso, “ao vivo” some e uma linha embaixo do título diz que está reconectando, sem cor.
 
 **Testar.** Um campo por `:parâmetro`, parâmetros da URL e corpo (POST, PUT, PATCH, DELETE). A autenticação da rota vai junto. Usa os corpos salvos, e diz isso se houver pendência. O resultado entra à vista sem rolar à mão. O tempo é o medido no navegador. Um 401 vindo do mock é resultado do teste, não sessão vencida. Resposta 3xx com `Location`: chamar com `redirect: 'manual'`, que esconde o código, e ler o código na chamada que chega pelo SSE.
@@ -204,7 +204,7 @@ Motivos de rota pulada: `ROUTE_EXISTS` “Já existe uma rota {método} com esse
 | Mais ações da rota | More route actions |
 | Duplicar rota / Mover para cima / Mover para baixo / Apagar rota | Duplicate route / Move up / Move down / Delete route |
 | Respostas / Nova resposta / Sem nome | Responses / New response / Untitled |
-| respondendo / Editar / Editando | live / Edit / Editing |
+| respondendo / Editar / Editando | responding / Edit / Editing |
 | corpo não salvo | unsaved body |
 | Corpo / Testar / Ajustes / {n} cab. | Body / Test / Settings / {n} headers |
 | Código / Nome da resposta / Formatar / Apagar resposta | Code / Response name / Format / Delete response |
@@ -313,13 +313,13 @@ Conferir em 1360×820, 820×1100 e 390×800, claro e escuro, com o servidor de v
 27. Sair da rota por lista, `J/K`, busca, Voltar do navegador ou link pergunta; as três saídas funcionam.
 28. JSON inválido marca a linha, “Ir até o erro” leva até ela, e dá para salvar.
 29. Formatar não muda o conteúdo, só a forma.
-30. No celular, com pendência e o corpo em foco, Salvar corpo está à vista e salva no primeiro toque.
+30. No celular, com pendência e o corpo em foco, Salvar corpo está à vista e salva no primeiro toque. A linha digitada fica sempre visível acima do rodapé.
 31. `Tab` entra e sai do editor.
 32. Salvar com o servidor fora do ar mantém o texto.
 
 **Projeto: rotas**
 33. Conflito de caminho aparece no campo, com o texto digitado preservado.
-34. Apagar rota e resposta: some, oferece Desfazer, e desfazer devolve nome, corpos, ajustes, resposta ativa e posição (posição da resposta: ver Lacunas).
+34. Apagar rota e resposta: some, oferece Desfazer, e desfazer (também várias vezes seguidas) devolve nome, corpos, ajustes, resposta ativa e posição (posição da resposta: ver Lacunas).
 35. A última resposta não pode ser apagada, e a tela diz por quê.
 36. Reordenar por mouse, `Alt ↑/↓` e menu; a ordem continua depois de recarregar.
 37. Caminho longo aparece inteiro, quebrado na `/`.
