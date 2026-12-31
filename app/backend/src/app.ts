@@ -5,6 +5,7 @@ import { accountRoutes, publicAccountRoutes } from './accounts.js';
 import { authenticate } from './auth.js';
 import type { Config } from './config.js';
 import { ApiError, errorHandler, notFound } from './errors.js';
+import { mockRouter } from './mock.js';
 import { projectRoutes } from './projects.js';
 import { RateLimiter } from './rateLimit.js';
 import { routeRoutes } from './routes.js';
@@ -18,6 +19,9 @@ export function createApp(prisma: PrismaClient, config: Config) {
     login: new RateLimiter(10, 15 * 60 * 1000),
     register: new RateLimiter(5, 60 * 60 * 1000),
   };
+
+  // Antes da conferência de origem: o mock atende qualquer site
+  app.use('/mock', mockRouter(prisma));
 
   app.use((_req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
   const isAllowed = (origin: string | undefined) => !origin || config.allowedOrigins.includes(origin);
