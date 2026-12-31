@@ -1,7 +1,8 @@
 import { api } from './api'
 import { createCallFeed, visibleCalls, type CallFeed } from './callFeed'
-import type { Call } from './contract'
+import type { Call, Route } from './contract'
 import { codeOf } from './errors'
+import { matchRoute } from './paths'
 import { createStore, useStore } from './store'
 
 /** Rotas que acabaram de atender: o olho delas pisca. O número muda a cada chamada. */
@@ -50,5 +51,12 @@ export function keepFeed(feed: CallFeed): () => void {
 
 /** Rota apagada também deixa a chamada sem `routeId`; só o 404 diz que não havia rota. */
 export const hadNoRoute = (call: Call) => call.routeId === null && call.statusCode === 404
+
+/** A rota que hoje atenderia uma chamada que, na hora, não encontrou nenhuma. */
+export function servedNow(call: Call, routes: Route[]): Route | undefined {
+  if (!hadNoRoute(call)) return
+  const match = (method: string) => matchRoute(routes.filter(route => route.method === method), call.path)
+  return match(call.method) ?? (call.method === 'HEAD' ? match('GET') : undefined)
+}
 
 export const useVisibleCalls = (feed: CallFeed) => visibleCalls(useStore(feed.state), useStore(feed.history))

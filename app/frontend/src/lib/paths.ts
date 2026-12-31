@@ -37,3 +37,21 @@ export const readablePath = (path: string) => path.split('/').map(segment => {
     return segment
   }
 }).join('/')
+
+const split = (path: string) => path.replace(/(.)\/$/, '$1').slice(1).split('/')
+const decode = (segment: string) => {
+  try { return decodeURIComponent(segment) } catch { return segment }
+}
+
+/** A mesma escolha do servidor: texto idêntico, depois mais trechos fixos, depois o fixo mais à esquerda. */
+export function matchRoute<T extends { path: string }>(routes: T[], path: string): T | undefined {
+  const wanted = split(path).map(decode)
+  const patterns = routes.flatMap(route => {
+    const segments = split(route.path)
+    if (segments.length !== wanted.length || !segments.every((segment, i) => (PARAM.test(segment) ? wanted[i] !== '' : decode(segment) === wanted[i]))) return []
+    return [{ route, fixed: segments.map(segment => (PARAM.test(segment) ? '0' : '1')).join('') }]
+  })
+  const count = (fixed: string) => fixed.replaceAll('0', '').length
+  patterns.sort((a, b) => count(b.fixed) - count(a.fixed) || b.fixed.localeCompare(a.fixed))
+  return routes.find(route => route.path === path) ?? patterns[0]?.route
+}

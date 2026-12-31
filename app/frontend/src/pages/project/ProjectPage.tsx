@@ -103,7 +103,7 @@ function Workspace({ project, routes, routeId }: { project: Project; routes: Rou
         {routes.length ? <><h2>{t.routes.noneOpen}</h2><p className="suave">{t.routes.noneOpenText}</p></> : <FirstRoute project={project} address={address} />}
       </div>
     )
-  const calls = <CallList feed={feed} projectId={project.id} route={open} />
+  const calls = <CallList feed={feed} projectId={project.id} routes={routes} route={open} />
   const detail = call && <CallDetail call={call} feed={feed} projectId={project.id} routes={routes} />
 
   if (phone) {
@@ -186,6 +186,8 @@ function useUnsavedGuard(projectId: number, routes: Route[], open: Route | undef
         openRoute(again)
       }
       notify(t.responses.goneElsewhere(draft.label), {
+        key: `gone-${id}`,
+        projectId,
         ms: Infinity,
         onClose: () => clearDraft(id),
         action: { label: t.responses.recreate, run: () => void recreate().catch(error => notify(errorText(t, error), { error: true })) },

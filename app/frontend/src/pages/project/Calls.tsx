@@ -5,19 +5,20 @@ import { Status } from '../../components/marks'
 import { ClearCalls } from '../../dialogs/ClearCalls'
 import { useTexts } from '../../i18n'
 import type { CallFeed } from '../../lib/callFeed'
-import { hadNoRoute, useVisibleCalls } from '../../lib/calls'
+import { hadNoRoute, servedNow, useVisibleCalls } from '../../lib/calls'
 import type { Call, Route } from '../../lib/contract'
 import { openDialog } from '../../lib/dialogs'
 import { errorText } from '../../lib/errors'
 import { formatTime } from '../../lib/format'
 import { useLayout } from '../../lib/layout'
 import { language } from '../../lib/preferences'
+import { openRoute } from '../../lib/routes'
 import { useStore } from '../../lib/store'
 import { notify } from '../../lib/toast'
 import { onlyRoute, openCall, returnTo, seenCall, showCall } from '../../lib/workspace'
 import { canCreateFrom, createFromCall } from './createFromCall'
 
-export function CallList({ feed, projectId, route }: { feed: CallFeed; projectId: number; route: Route | undefined }) {
+export function CallList({ feed, projectId, routes, route }: { feed: CallFeed; projectId: number; routes: Route[]; route: Route | undefined }) {
   const calls = useVisibleCalls(feed)
   const open = useStore(openCall)
   const t = useTexts()
@@ -79,7 +80,7 @@ export function CallList({ feed, projectId, route }: { feed: CallFeed; projectId
             <p className="suave">{t.calls.noneText}</p>
           </div>
         )}
-        <ul className="chamadas">{calls.map(call => <CallItem key={call.id} call={call} projectId={projectId} open={call.id === open?.id} />)}</ul>
+        <ul className="chamadas">{calls.map(call => <CallItem key={call.id} call={call} projectId={projectId} routeId={servedNow(call, routes)?.id} open={call.id === open?.id} />)}</ul>
         {(history ? history.hasMore : hasMore) && calls.length > 0 && (
           <div className="mais-chamadas"><button type="button" className="b" aria-busy={loadingMore} onClick={() => void more()}>{t.calls.loadMore}</button></div>
         )}
@@ -88,7 +89,7 @@ export function CallList({ feed, projectId, route }: { feed: CallFeed; projectId
   )
 }
 
-const CallItem = memo(function CallItem({ call, projectId, open }: { call: Call; projectId: number; open: boolean }) {
+const CallItem = memo(function CallItem({ call, projectId, routeId, open }: { call: Call; projectId: number; routeId: number | undefined; open: boolean }) {
   const t = useTexts()
   const lang = useStore(language)
   return (
@@ -96,13 +97,17 @@ const CallItem = memo(function CallItem({ call, projectId, open }: { call: Call;
       <button type="button" data-call={call.id} aria-current={open || undefined} onClick={() => showCall(call)}>
         <Status code={call.statusCode} />
         <span className="met">{call.method}</span>
-        <span className="cam">{call.path}</span>
+        <span className="cam" title={call.path}>{call.path}</span>
         <time dateTime={call.createdAt}>{formatTime(call.createdAt, lang)}</time>
       </button>
       {hadNoRoute(call) && (
         <div className="sem-rota">
-          {t.calls.noRoute}
-          {canCreateFrom(call) && (
+          {routeId === undefined ? t.calls.noRoute : (
+            <button type="button" className="b elo" aria-label={t.calls.openRouteFor(`${call.method} ${call.path}`)} onClick={() => openRoute({ id: routeId, projectId })}>
+              {t.calls.openRoute}
+            </button>
+          )}
+          {routeId === undefined && canCreateFrom(call) && (
             <button type="button" className="b elo" aria-label={t.calls.createRouteFor(`${call.method} ${call.path}`)} onClick={() => createFromCall(projectId, call)}>
               {t.calls.createRoute}
             </button>

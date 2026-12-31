@@ -160,3 +160,40 @@ test('chamadas que não carregam oferecem tentar de novo', async ({ page }) => {
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
   await expect(page.locator(lines)).toHaveCount(11)
 })
+
+test('depois de criada a rota, a chamada antiga leva até ela', async ({ page }) => {
+  await openRoute(page, 0)
+  const call = page.locator('.chamada').filter({ hasText: '/cupons/BEMVINDO10' })
+  await call.getByRole('button', { name: /Criar rota/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Criar rota' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('GET /cupons/BEMVINDO10')
+  await expect(call.getByRole('button', { name: /Criar rota/ })).toHaveCount(0)
+  await page.locator('.rota').first().getByRole('link').click()
+  await call.getByRole('button', { name: /Abrir rota/ }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('GET /cupons/BEMVINDO10')
+  await call.locator('[data-call]').click()
+  await expect(page.getByText('Nenhuma rota atende este caminho.')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Abrir rota' })).toBeVisible()
+})
+
+test('o caminho cortado na lista aparece inteiro ao parar o ponteiro', async ({ page }) => {
+  const data = await openRoute(page, 0)
+  const long = '/relatorios/vendas/por-regiao/sudeste/2026/dezembro/detalhado'
+  await mock(data, 'GET', long)
+  await expect(page.locator('.chamada .cam').first()).toHaveAttribute('title', long)
+})
+
+test('o resultado do teste não esconde os campos', async ({ page }) => {
+  await openRoute(page, 1)
+  await page.getByRole('tab', { name: 'Testar' }).click()
+  for (const id of ['42', '43']) {
+    await page.locator('#param-id').fill(id)
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.veredito')).toBeVisible()
+    await page.waitForTimeout(200)
+    await expect(page.locator('.veredito')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('#param-id')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('#test-query')).toBeInViewport({ ratio: 1 })
+  }
+  await expect(page.getByLabel('Corpo da resposta')).toContainText('"id": 42')
+})

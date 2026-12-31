@@ -4,7 +4,7 @@ import { Icon } from '../../components/Icon'
 import { Json, PathText, Status } from '../../components/marks'
 import { useTexts } from '../../i18n'
 import type { CallFeed } from '../../lib/callFeed'
-import { hadNoRoute, useVisibleCalls } from '../../lib/calls'
+import { hadNoRoute, servedNow, useVisibleCalls } from '../../lib/calls'
 import type { Call, Route } from '../../lib/contract'
 import { errorText } from '../../lib/errors'
 import { formatDateTime, formatTime } from '../../lib/format'
@@ -33,7 +33,7 @@ export function CallDetail({ call, feed, projectId, routes }: { call: Call; feed
   // Pela ordem, e não pela posição: a chamada aberta pode ter saído da lista
   const newer = calls.findLast(({ id }) => id > call.id)
   const older = calls.find(({ id }) => id < call.id)
-  const route = routes.find(({ id }) => id === call.routeId)
+  const route = routes.find(({ id }) => id === call.routeId) ?? servedNow(call, routes)
 
   useEffect(() => { back.current?.focus({ preventScroll: true }) }, [])
   useEffect(() => {
@@ -53,13 +53,15 @@ export function CallDetail({ call, feed, projectId, routes }: { call: Call; feed
   }
   return (
     <>
-      <div className="col-topo">
+      <div className="col-topo flex-wrap">
         <button type="button" className="b icone" ref={back} aria-label={t.calls.back} onClick={() => openCall.set(null)}><Icon name="back" /></button>
-        <Title className="cresce titulo-chamada" title={formatDateTime(call.createdAt, lang)}>
+        <Title className="titulo-chamada" title={formatDateTime(call.createdAt, lang)}>
           <span className="no-cel">{t.calls.at} </span><time dateTime={call.createdAt}>{formatTime(call.createdAt, lang)}</time>
         </Title>
-        <button type="button" className="b" disabled={!newer} onClick={() => newer && showCall(newer)}>{t.calls.newer}</button>
-        <button type="button" className="b" disabled={!older && !hasMore} onClick={() => void goOlder()}>{t.calls.older}</button>
+        <div className="vizinhas">
+          <button type="button" className="b" disabled={!newer} onClick={() => newer && showCall(newer)}>{t.calls.newer}</button>
+          <button type="button" className="b" disabled={!older && !hasMore} onClick={() => void goOlder()}>{t.calls.older}</button>
+        </div>
       </div>
       <div className="rolagem" ref={box}>
         <div className="detalhe">
@@ -68,9 +70,9 @@ export function CallDetail({ call, feed, projectId, routes }: { call: Call; feed
             <div className="veredito">
               <Status code={call.statusCode} />
               <span className="suave">{call.durationMs} ms</span>
-              {route && <Link href={`/project/${projectId}/route/${route.id}`} onClick={event => { event.preventDefault(); openRoute(route) }}>{t.calls.openRoute}</Link>}
+              {route && <Link className="b elo" href={`/project/${projectId}/route/${route.id}`} onClick={event => { event.preventDefault(); openRoute(route) }}>{t.calls.openRoute}</Link>}
             </div>
-            {hadNoRoute(call) && (
+            {hadNoRoute(call) && !route && (
               <div className="fila">
                 <span>{t.calls.noMatch}</span>
                 {canCreateFrom(call) && <button type="button" className="b cheio" onClick={() => createFromCall(projectId, call)}>{t.calls.createRoute}</button>}
