@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTexts } from '../i18n'
 import { useStore } from '../lib/store'
-import { dismiss, runToastAction, spoken, toast } from '../lib/toast'
+import { closeToast, dismiss, runToastAction, spoken, toast } from '../lib/toast'
 import { Icon } from './Icon'
 
 /** O aviso some sozinho, mas espera se houver mouse ou foco em cima. */
@@ -24,7 +24,7 @@ export function Toasts() {
           <div className="aviso" key={current.id}>
             <span>{current.text}</span>
             {current.action && <button type="button" className="b elo" onClick={runToastAction}>{current.action.label}</button>}
-            <button type="button" className="b icone" aria-label={t.common.dismiss} onClick={() => dismiss(current.id)}><Icon name="close" /></button>
+            <button type="button" className="b icone" aria-label={t.common.dismiss} onClick={closeToast}><Icon name="close" /></button>
           </div>
         )}
       </div>

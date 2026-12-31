@@ -41,13 +41,12 @@
 
 .sobre-corpo { display: flex; gap: var(--e2); padding: var(--e3) var(--e4) var(--e2) var(--e6); align-items: flex-end; }
 .sobre-corpo .campo > label { font-size: var(--t-13); font-weight: 400; color: var(--tinta-2); }
-.editor { position: relative; flex: 1; min-height: 160px; margin: 0 var(--e4) 0 var(--e6); background: var(--asa); border-radius: var(--r-controle); display: grid; grid-template-columns: auto minmax(0, 1fr); overflow: auto; }
+.editor { position: relative; flex: 1; min-height: 160px; margin: 0 var(--e4) 0 var(--e6); background: var(--asa); border-radius: var(--r-controle); display: grid; }
 .editor:focus-within { outline: 2px solid var(--tinta); }
-.editor .num { font: 400 var(--t-13)/20px var(--mono); padding: var(--e3) var(--e2) var(--e3) var(--e3); text-align: right; color: var(--tinta-2); user-select: none; white-space: pre; position: sticky; left: 0; background: var(--asa); z-index: 1; }
-.editor .num b { color: var(--sobre-c5); background: var(--c5); border-radius: 3px; padding: 0 3px; margin-right: -3px; }
-.editor .area { position: relative; display: grid; min-width: max-content; }
-.editor pre, .editor textarea { grid-area: 1/1; margin: 0; padding: var(--e3) var(--e4) var(--e3) var(--e2); font: 400 var(--t-13)/20px var(--mono); font-variant-ligatures: none; white-space: pre; tab-size: 2; border: 0; }
-.editor textarea { width: 100%; height: 100%; resize: none; background: transparent; color: transparent; caret-color: var(--tinta); outline: 0; overflow: hidden; }
+.editor { grid-template-columns: minmax(0, 1fr); overflow: hidden; }
+/* Enquanto o editor chega, o corpo já está no mesmo lugar */
+.editor .espera-editor, .editor .simples { margin: 0; padding: var(--e3) var(--e4) var(--e3) 36px; font: 400 var(--t-13)/20px var(--mono); font-variant-ligatures: none; white-space: pre; overflow: auto; tab-size: 2; }
+.editor .simples { width: 100%; height: 100%; padding-left: var(--e4); resize: none; border: 0; background: transparent; outline: 0; }
 .rodape-corpo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e1) var(--e2); padding: var(--e2) var(--e4) var(--e3) var(--e6); min-height: 56px; }
 .rodape-corpo .cresce { font-size: var(--t-14); min-width: 180px; }
 .rodape-corpo.sujo .cresce { min-width: 260px; }
@@ -114,14 +113,26 @@ fieldset.bloco .campo { width: 100%; }
   .troca .tam { display: none; }
   .resposta .editar { min-width: 82px; margin: 0; }
   .editor { margin: 0 var(--e3); min-height: 280px; flex: none; }
-  .editor pre, .editor textarea, .editor .num { font-size: 16px; line-height: 24px; }
+  .editor .espera-editor, .editor .simples { font-size: 16px; line-height: 24px; }
   .rodape-corpo { padding: var(--e2) var(--e3); justify-content: flex-end; }
   .rodape-corpo .cresce { flex: 1 0 100%; }
   /* com o teclado aberto, o trilho sai e o salvar encosta nele */
-  .projeto:has(.editor textarea:focus) .trilho { display: none !important; }
-  .projeto:has(.editor textarea:focus) .rodape-corpo.sujo { bottom: 0; }
+  .projeto:has(.editor :focus) .trilho { display: none !important; }
+  .projeto:has(.editor :focus) .rodape-corpo.sujo { bottom: 0; }
   .rodape-corpo.sujo { position: sticky; bottom: calc(57px + env(safe-area-inset-bottom)); background: var(--peito); border-top: 1px solid var(--linha); z-index: 2; }
   .dupla { grid-template-columns: 120px minmax(0, 1fr); }
 }
 @media (max-width: 379px) { .projeto .abas:not(.trilho) .aba small { display: none; } }
 }
+
+/* Fora da camada: o CodeMirror põe o estilo dele direto na página, e só assim estes valem */
+.editor .cm-editor { min-width: 0; min-height: 0; height: 100%; outline: 0; color: inherit; background: transparent; }
+.editor .cm-editor .cm-scroller { font: 400 var(--t-13)/20px var(--mono); font-variant-ligatures: none; overflow: auto; }
+.editor .cm-editor .cm-content { padding: var(--e3) 0; caret-color: var(--tinta); }
+.editor .cm-editor .cm-line { padding: 0 var(--e4) 0 var(--e2); }
+.editor .cm-editor .cm-gutters { background: var(--asa); color: var(--tinta-2); border: 0; padding-left: var(--e3); }
+.editor .cm-editor .cm-lineNumbers .cm-gutterElement { min-width: 1ch; padding: 0 var(--e2) 0 0; }
+.editor .cm-editor .cm-lineNumbers .linha-erro { color: var(--sobre-c5); background: var(--c5); border-radius: 3px; padding: 0 3px; margin-right: 5px; }
+.editor .cm-editor .cm-cursor { border-left-color: var(--tinta); border-left-width: 2px; }
+.editor .cm-editor .cm-selectionBackground, .editor .cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground { background: color-mix(in srgb, var(--c3) 26%, transparent); }
+@media (max-width: 719px) { .editor .cm-editor .cm-scroller { font-size: 16px; line-height: 24px; } }

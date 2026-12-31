@@ -3,7 +3,8 @@ import { useMemo } from 'react'
 import { texts } from '../i18n'
 import { api } from './api'
 import type { MockResponse, Project, ResponseInput, Route, RouteInput, RoutePatch } from './contract'
-import { errorText } from './errors'
+import { clearDraft, drafts, isDirty, endSaving, saving, setDraft, startSaving, textOf } from './drafts'
+import { codeOf, errorText } from './errors'
 import { createLatest } from './latest'
 import { currentLayout } from './layout'
 import { queryClient } from './queryClient'
@@ -28,6 +29,7 @@ const refetch = (projectId: number) => queryClient.invalidateQueries({ queryKey:
 export const activeOf = (route: Route): MockResponse =>
   route.responses.find(({ id }) => id === route.activeResponseId) ?? route.responses[0]!
 export const nameOf = (response: Pick<MockResponse, 'name'>) => response.name || texts().responses.untitled
+export const labelOfResponse = (response: Pick<MockResponse, 'name' | 'statusCode'>) => `${response.statusCode} ${response.name}`.trim()
 export const labelOf = (route: Pick<Route, 'method' | 'path'>) => `${route.method} ${route.path}`
 
 /* ---------- Troca da resposta ---------- */
@@ -42,11 +44,16 @@ const switches = createLatest<number, { projectId: number; responseId: number }>
   },
 })
 
+/** A resposta no editor: a escolhida ou, sem escolha, a que está respondendo. */
+export const editedIn = (route: Route, chosen: number | null): MockResponse => route.responses.find(({ id }) => id === chosen) ?? activeOf(route)
+
 /** Muda na tela na hora; se o servidor recusar, volta e avisa. */
 export function switchTo(route: Route, response: MockResponse) {
   if (response.id === route.activeResponseId) return
   switches.push(route.id, { projectId: route.projectId, responseId: response.id })
-  editing.set(response.id)
+  // O editor acompanha a troca, menos se houver texto não salvo nele
+  const current = editedIn(route, editing.get())
+  editing.set(isDirty(drafts.get(), current) ? current.id : response.id)
   announce(texts().responses.nowLive(response.statusCode, nameOf(response)))
 }
 
@@ -127,6 +134,25 @@ export const saveResponse = (route: Route, id: number, patch: Partial<ResponseIn
   return saved
 })
 
+/** Falso se falhou; o rascunho continua onde estava. */
+export async function saveBody(route: Route, response: MockResponse): Promise<boolean> {
+  const text = textOf(drafts.get(), response)
+  if (saving.get().has(response.id)) return false
+  if (text === response.body) return true
+  startSaving(response.id)
+  try {
+    await saveResponse(route, response.id, { body: text })
+    endSaving(response.id, text)
+    notify(texts().responses.saved)
+    return true
+  } catch (error) {
+    endSaving(response.id, response.body)
+    notify(`${texts().responses.saveFailed}. ${errorText(texts(), error)}`, { error: true })
+    if (codeOf(error) === 'NOT_FOUND') void refetch(route.projectId)
+    return false
+  }
+}
+
 /** Devolve a rota e a resposta que acabou de nascer nela. */
 export const createResponse = (route: Pick<Route, 'id' | 'projectId'>, input: ResponseInput & { order?: number }) => serially(route.projectId, async () => {
   const known = new Set(cached(route.projectId).find(({ id }) => id === route.id)?.responses.map(({ id }) => id))
@@ -171,9 +197,11 @@ const inputOf = (route: Route): RouteInput => ({
 export async function deleteRoute(routes: Route[], route: Route) {
   const { projectId } = route
   const at = routes.findIndex(({ id }) => id === route.id)
+  const unsaved = route.responses.map(response => (isDirty(drafts.get(), response) ? textOf(drafts.get(), response) : null))
   try {
     await serially(projectId, async () => {
       await api.deleteRoute(route.id)
+      for (const response of route.responses) clearDraft(response.id)
       const next = routes[at + 1] ?? routes[at - 1]
       if (next && currentLayout() !== 'celular') openRoute(next)
       else navigate(`/project/${projectId}`)
@@ -187,6 +215,7 @@ export async function deleteRoute(routes: Route[], route: Route) {
     const ids = cached(projectId).map(({ id }) => id).filter(id => id !== again.id)
     ids.splice(at, 0, again.id)
     orders.push(projectId, ids)
+    again.responses.forEach((response, i) => { if (typeof unsaved[i] === 'string') setDraft(again, response, unsaved[i]) })
     openRoute(again)
   })
 }
@@ -195,11 +224,13 @@ export async function deleteResponse(route: Route, response: MockResponse) {
   const t = texts().responses
   const at = route.responses.findIndex(({ id }) => id === response.id)
   const wasActive = route.activeResponseId === response.id
+  const unsaved = isDirty(drafts.get(), response) ? textOf(drafts.get(), response) : null
   let left: Route
   try {
     left = await serially(route.projectId, async () => {
       const saved = await api.deleteResponse(response.id)
       editing.set(null)
+      clearDraft(response.id)
       await writeRoute(saved)
       return saved
     })
@@ -209,6 +240,7 @@ export async function deleteResponse(route: Route, response: MockResponse) {
   offerUndo(wasActive ? t.deletedNow(activeOf(left).statusCode) : t.deleted, async () => {
     const { name, statusCode, body } = response
     const again = await createResponse(route, { name, statusCode, body, order: at })
+    if (unsaved !== null) setDraft(again.route, again.response, unsaved)
     editing.set(again.response.id)
     if (wasActive) switches.push(route.id, { projectId: route.projectId, responseId: again.response.id })
   })

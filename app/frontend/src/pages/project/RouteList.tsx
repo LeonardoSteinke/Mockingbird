@@ -6,6 +6,7 @@ import { NewRoute } from '../../dialogs/NewRoute'
 import { useTexts } from '../../i18n'
 import type { Route } from '../../lib/contract'
 import { openDialog } from '../../lib/dialogs'
+import { dirtyIn, drafts } from '../../lib/drafts'
 import { useLayout } from '../../lib/layout'
 import { activeOf, moveRoute } from '../../lib/routes'
 import { useStore } from '../../lib/store'
@@ -84,6 +85,8 @@ type ItemProps = {
 
 const RouteItem = memo(function RouteItem({ route, open, movable, target, onMove, onDrag, onOver, onDrop, onEnd }: ItemProps) {
   const t = useTexts()
+  const all = useStore(drafts)
+  const dirty = dirtyIn(all, route).length > 0
   function onKeyDown(event: KeyboardEvent<HTMLAnchorElement>) {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
     event.preventDefault()
@@ -104,7 +107,7 @@ const RouteItem = memo(function RouteItem({ route, open, movable, target, onMove
       {movable && <span className="pega"><Icon name="grip" /></span>}
       <Link href={`/project/${route.projectId}/route/${route.id}`} aria-current={open ? 'page' : undefined} title={route.name || undefined} draggable={false} onKeyDown={onKeyDown}>
         <span className="met">{route.method}</span>
-        <span className="cam"><PathText path={route.path} /></span>
+        <span className="cam"><PathText path={route.path} />{dirty && <span className="pendente">{t.responses.unsaved}</span>}</span>
         <span className="agora"><span className="so-leitor">{t.responses.live}</span><Status code={activeOf(route).statusCode} /></span>
       </Link>
     </li>

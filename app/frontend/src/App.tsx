@@ -4,6 +4,7 @@ import { Redirect, Route, Router, Switch } from 'wouter'
 import { DialogHost } from './components/Dialog'
 import { Toasts } from './components/feedback'
 import { api } from './lib/api'
+import { openDrafts } from './lib/drafts'
 import { queryClient } from './lib/queryClient'
 import { useAppLocation } from './lib/router'
 import { session } from './lib/session'
@@ -27,7 +28,10 @@ export function App() {
 }
 
 function Screens() {
-  const token = useStore(session)?.token
+  const current = useStore(session)
+  const token = current?.token
+  const userId = current?.user?.id
+  useEffect(() => { if (userId) openDrafts(userId) }, [userId])
   // A sessão guardada pode ter vencido, ou o nome ter mudado em outro aparelho
   useEffect(() => {
     if (token) api.me().then(session.refresh, () => {})

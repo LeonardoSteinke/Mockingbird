@@ -3,15 +3,20 @@ import { Bars, LoadError, Loading } from '../../components/feedback'
 import { CopyAddress } from '../../components/CopyAddress'
 import { Heading } from '../../components/Heading'
 import { TopBar } from '../../components/TopBar'
+import { Leave } from '../../dialogs/Leave'
 import { useTexts } from '../../i18n'
 import { mockAddress } from '../../lib/api'
 import type { Project, Route } from '../../lib/contract'
+import { openDialog } from '../../lib/dialogs'
+import { clearDraft, dirtyIn, drafts, orphans } from '../../lib/drafts'
 import { codeOf, errorText } from '../../lib/errors'
 import { useLayout } from '../../lib/layout'
 import { usePageTitle } from '../../lib/page'
-import { navigate } from '../../lib/router'
-import { useProject, useRoutes } from '../../lib/routes'
+import { navigate, setGuard } from '../../lib/router'
+import { createResponse, createRoute, openRoute, useProject, useRoutes } from '../../lib/routes'
+import { notify } from '../../lib/toast'
 import { resetRoute, resetWorkspace } from '../../lib/workspace'
+import { useShortcuts } from './shortcuts'
 import { NotFound } from '../NotFound'
 import { FirstRoute } from './FirstRoute'
 import { OpenRoute } from './OpenRoute'
@@ -73,6 +78,10 @@ function Workspace({ project, routes, routeId }: { project: Project; routes: Rou
     if (!phone && routeId === null && first !== undefined) navigate(`/project/${project.id}/route/${first}`, { replace: true })
   }, [phone, routeId, first, project.id])
 
+  useUnsavedGuard(project.id, routes, open)
+  usePreloadedEditor()
+  useShortcuts(open)
+
   const list = <RouteList projectId={project.id} address={address} routes={routes} openId={open?.id ?? null} />
   const center = open
     ? <OpenRoute key={open.id} route={open} routes={routes} address={address} />
@@ -96,4 +105,40 @@ function Workspace({ project, routes, routeId }: { project: Project; routes: Rou
       </div>
     </div>
   )
+}
+
+/** Sair da rota com corpo pendente pergunta antes; o que sumiu em outra janela é oferecido de volta. */
+function useUnsavedGuard(projectId: number, routes: Route[], open: Route | undefined) {
+  const t = useTexts()
+  useEffect(() => {
+    setGuard(open ? {
+      blocks: to => to !== `/project/${projectId}/route/${open.id}` && dirtyIn(drafts.get(), open).length > 0,
+      ask: proceed => openDialog(<Leave route={open} proceed={proceed} />),
+    } : null)
+    return () => setGuard(null)
+  }, [projectId, open])
+
+  useEffect(() => {
+    for (const [id, draft] of orphans(drafts.get(), projectId, routes)) {
+      const route = routes.find(({ id }) => id === draft.routeId)
+      const recreate = async () => {
+        const { name, statusCode, text: body } = draft
+        const again = route
+          ? (await createResponse(route, { name, statusCode, body })).route
+          : await createRoute(projectId, { method: draft.method, path: draft.path, responses: [{ name, statusCode, body }] })
+        clearDraft(id)
+        openRoute(again)
+      }
+      notify(t.responses.goneElsewhere(draft.label), {
+        ms: Infinity,
+        onClose: () => clearDraft(id),
+        action: { label: t.responses.recreate, run: () => void recreate().catch(error => notify(errorText(t, error), { error: true })) },
+      })
+    }
+  }, [projectId, routes, t])
+}
+
+/** O editor vem depois da tela, sem esperar o primeiro clique. */
+function usePreloadedEditor() {
+  useEffect(() => { void import('../../components/CodeEditor').catch(() => {}) }, [])
 }
