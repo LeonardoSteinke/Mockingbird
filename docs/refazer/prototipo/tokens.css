@@ -1,0 +1,72 @@
+@font-face { font-family: 'Familjen Grotesk'; src: url(fontes/familjen-grotesk-latin-wght-normal.woff2) format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Commit Mono'; src: url(fontes/commit-mono-latin-400-normal.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Commit Mono'; src: url(fontes/commit-mono-latin-700-normal.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  /* Superfícies: dorso (moldura), peito (trabalho), asa (campos de código) */
+  --dorso: #dbe0e4;
+  --dorso-2: #ccd3d8;
+  --peito: #fafbfc;
+  --asa: #eff2f4;
+  /* Tinta */
+  --tinta: #1b2228;
+  --tinta-2: #46515b;
+  --linha: #c5ccd2;
+  --borda: #6e7a84;
+  /* O olho: só "respondendo agora" */
+  --olho: #f4c21f;
+  --pupila: #1b2228;
+  /* Botão principal */
+  --cheio: #27313a;
+  --cheio-2: #3a4752;
+  --sobre-cheio: #fafbfc;
+  /* Códigos de status */
+  --c2: #14624a;
+  --c3: #255a99;
+  --c4: #862a66;
+  --c5: #a61d24;
+  --c5-fundo: #f5d3d3;
+  --sobre-c5: #ffffff;
+  --perigo: #a61d24;
+  --veu: rgb(27 34 40 / .45);
+  --sombra: 0 1px 2px rgb(27 34 40 / .12), 0 12px 32px rgb(27 34 40 / .2);
+
+  --ui: 'Familjen Grotesk', system-ui, sans-serif;
+  --mono: 'Commit Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --t-12: .75rem; --t-13: .8125rem; --t-14: .875rem; --t-15: .9375rem;
+  --t-18: 1.125rem; --t-22: 1.375rem; --t-32: 2rem;
+
+  --e1: 4px; --e2: 8px; --e3: 12px; --e4: 16px; --e5: 20px; --e6: 24px; --e8: 32px; --e12: 48px; --e16: 64px;
+  --r-ficha: 4px; --r-controle: 6px; --r-camada: 10px;
+  --alvo: 36px;
+  --rapido: 120ms; --medio: 200ms; --curva: cubic-bezier(.2, .8, .2, 1);
+}
+:root[data-tema=escuro] {
+  color-scheme: dark;
+  --dorso: #1d2328;
+  --dorso-2: #303941;
+  --peito: #283037;
+  --asa: #20272c;
+  --tinta: #e9edf0;
+  --tinta-2: #b0bac3;
+  --linha: #414c55;
+  --borda: #84909a;
+  --olho: #ffd13b;
+  --pupila: #14191d;
+  --cheio: #dfe5e9;
+  --cheio-2: #ffffff;
+  --sobre-cheio: #1d2328;
+  --c2: #82d0b3;
+  --c3: #98c1f2;
+  --c4: #eaa6d4;
+  --c5: #fbb0ab;
+  --c5-fundo: #5b2c2f;
+  --sobre-c5: #1d2328;
+  --perigo: #f8a7a2;
+  --veu: rgb(10 13 16 / .6);
+  --sombra: 0 0 0 1px #414c55, 0 16px 40px rgb(0 0 0 / .45);
+}
+@media (max-width: 719px), (pointer: coarse) { :root { --alvo: 44px; } }
+@media (max-width: 719px) { :root { --t-32: 1.75rem; } }
+@media (prefers-reduced-motion: reduce) { :root { --rapido: 0ms; --medio: 0ms; } }
