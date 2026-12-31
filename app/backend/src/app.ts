@@ -12,6 +12,7 @@ import { mockRouter } from './mock.js';
 import { projectRoutes } from './projects.js';
 import { RateLimiter } from './rateLimit.js';
 import { routeRoutes } from './routes.js';
+import { transferRoutes } from './transfer.js';
 
 /** Monta a API sem abrir porta. `close` encerra o que ela mantém vivo. */
 export function createApp(prisma: PrismaClient, config: Config) {
@@ -30,7 +31,7 @@ export function createApp(prisma: PrismaClient, config: Config) {
 
   app.use((_req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
   const isAllowed = (origin: string | undefined) => !origin || config.allowedOrigins.includes(origin);
-  app.use(cors({ origin: (origin, callback) => callback(null, isAllowed(origin)) }));
+  app.use(cors({ origin: (origin, callback) => callback(null, isAllowed(origin)), exposedHeaders: 'Content-Disposition' }));
   app.use((req, _res, next) => {
     if (!isAllowed(req.header('Origin'))) throw new ApiError('FORBIDDEN_ORIGIN', 'Origin not allowed');
     next();
@@ -50,6 +51,7 @@ export function createApp(prisma: PrismaClient, config: Config) {
   // Daqui para baixo, tudo exige sessão
   app.use(authenticate(prisma, config.jwtSecret));
   app.use(accountRoutes(prisma, config));
+  app.use(transferRoutes(prisma));
   app.use(projectRoutes(prisma, projectId => {
     hub.closeProject(projectId);
     recorder.forget(projectId);

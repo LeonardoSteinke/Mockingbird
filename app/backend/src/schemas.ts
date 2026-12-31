@@ -105,3 +105,5 @@ export const callsQuery = z.object({
   before: z.coerce.number().int().positive().max(2_147_483_647).optional(),
   routeId: z.coerce.number().int().positive().max(2_147_483_647).optional(),
 });
+
+export const importInput = z.object({ content: z.string().min(1), name: title.optional() });
