@@ -6,8 +6,10 @@ import { idParam, importBody, parse } from './http.js';
 import type { ParsedImport, Skipped } from './import/parse.js';
 import { readImport } from './import/run.js';
 import { withProjectLock } from './projectLock.js';
+import { assertRoom, bytesOf } from './projectSize.js';
 import { ownedProject, publicProject } from './projects.js';
-import { insertRoutes, publicRoute, takenRoutes, withResponses } from './routeStore.js';
+import { activeIndex, insertRoutes, takenRoutes } from './routeStore.js';
+import { routeIds, routesJson, sendPieces } from './routeStream.js';
 import { importInput, type RouteInput } from './schemas.js';
 
 /** Um arquivo no limite tem milhares de linhas para gravar. */
@@ -55,6 +57,7 @@ export function transferRoutes(prisma: PrismaClient) {
     const file = await readImport(parse(importInput, req.body).content);
     res.json(await withProjectLock(project.id, async () => {
       const { routes, skipped } = await select(file, project.id);
+      await assertRoom(prisma, project.id, bytesOf(routes.flatMap(route => route.responses)));
       await prisma.$transaction(tx => insertRoutes(tx, project.id, routes), TRANSACTION);
       return { project: publicProject(project), created: routes.length, skipped };
     }));
@@ -62,22 +65,17 @@ export function transferRoutes(prisma: PrismaClient) {
 
   router.get('/projects/:id/export', async (req, res) => {
     const project = await ownedProject(prisma, currentUser(res).id, idParam(req));
-    const routes = await prisma.endpoint.findMany({
-      where: { projectId: project.id }, include: withResponses, orderBy: [{ order: 'asc' }, { id: 'asc' }],
-    });
-    const file = {
-      mockingbird: 1,
-      name: project.name,
-      description: project.description,
-      routes: routes.map(publicRoute).map(route => ({
-        method: route.method, path: route.path, name: route.name, delay: route.delay,
-        authType: route.authType, authValue: route.authValue, headers: route.headers,
-        responses: route.responses.map(({ name, statusCode, body }) => ({ name, statusCode, body })),
-        activeIndex: Math.max(0, route.responses.findIndex(response => response.id === route.activeResponseId)),
-      })),
-    };
     const slug = project.name.normalize('NFD').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
-    res.attachment(`${slug || 'project'}.mockingbird.json`).type('json').send(JSON.stringify(file, null, 2));
+    res.attachment(`${slug || 'project'}.mockingbird.json`).type('json');
+    const about = JSON.stringify({ mockingbird: 1, name: project.name, description: project.description });
+    const routes = routesJson(prisma, await routeIds(prisma, project.id), {
+      route: route => ({
+        method: route.method, path: route.path, name: route.name, delay: route.delay,
+        authType: route.authType, authValue: route.authValue, headers: route.headers, activeIndex: activeIndex(route),
+      }),
+      response: ({ name, statusCode, body }) => ({ name, statusCode, body }),
+    });
+    await sendPieces(res, `${about.slice(0, -1)},"routes":[\n`, routes, '\n]}\n');
   });
 
   return router;

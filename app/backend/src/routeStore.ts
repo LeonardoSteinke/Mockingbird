@@ -4,10 +4,11 @@ import { readMockHeaders } from './mockHeaders.js';
 import { pathShape } from './paths.js';
 import type { RouteInput } from './schemas.js';
 
-export type StoredRoute = Endpoint & { responses: Response[] };
+/** Sem os corpos: uma rota pode ter 50 MB deles, e quase nada aqui precisa lê-los. */
+export type StoredRoute = Endpoint & { responses: Omit<Response, 'responseBody'>[] };
 
 export const withResponses = {
-  responses: { orderBy: [{ order: 'asc' }, { id: 'asc' }] },
+  responses: { omit: { responseBody: true }, orderBy: [{ order: 'asc' }, { id: 'asc' }] },
 } satisfies Prisma.EndpointInclude;
 
 const AUTH_TYPES = ['bearer', 'basic'];
@@ -26,11 +27,16 @@ export function publicRoute(route: StoredRoute) {
     headers: readMockHeaders(route.headers),
     order: route.order,
     activeResponseId: active?.id ?? 0,
-    responses: route.responses.map(({ id, name, statusCode, responseBody, order }) =>
-      ({ id, name, statusCode, body: responseBody, order })),
+    responses: route.responses.map(({ id, name, statusCode, order }) => ({ id, name, statusCode, order })),
     updatedAt: route.updatedAt,
   };
 }
+export type PublicRoute = ReturnType<typeof publicRoute>;
+export type PublicResponse = PublicRoute['responses'][number] & { body: string };
+
+/** Posição da resposta que está respondendo. */
+export const activeIndex = ({ responses, activeResponseId }: PublicRoute) =>
+  Math.max(0, responses.findIndex(({ id }) => id === activeResponseId));
 
 /** Campos da rota no formato do banco; sem valor de autenticação guarda nulo, que nunca confere. */
 export function routeData<T extends Partial<Pick<RouteInput, 'authValue' | 'headers'>>>(input: T) {
