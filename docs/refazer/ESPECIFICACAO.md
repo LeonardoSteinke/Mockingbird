@@ -79,7 +79,7 @@ type Method   = 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'|'HEAD'|'OPTIONS'
 | `DELETE /routes/:id` | | 204 |
 | `POST /routes/:id/duplicate` | | 201 `Route`, com caminho livre (`-copy`, `-copy-2`) |
 | `PUT /routes/:id/active` | `{responseId}` | `Route`. **É a troca com um clique** |
-| `POST /routes/:id/responses` | `{name?, statusCode, body}` | 201 `Route` |
+| `POST /routes/:id/responses` | `{name?, statusCode, body, order?}` | 201 `Route`; `order` é a posição (0 = primeira) e empurra as seguintes; sem ele, vai para o fim |
 | `PATCH /responses/:id` | `{name?, statusCode?, body?}` | `Route` |
 | `DELETE /responses/:id` | | `Route`; a última não pode (`LAST_RESPONSE`); se era a ativa, a primeira restante assume |
 | `GET /projects/:id/calls?limit=100&before=<id>&routeId=` | | `{calls: Call[], hasMore}`, mais nova primeiro |
@@ -89,6 +89,7 @@ type Method   = 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'|'HEAD'|'OPTIONS'
 Limites: nome 100, descrição 500, caminho 2048, corpo da resposta 1 MB, atraso 0–30000 ms, código 200–599, 50 respostas por rota, importação 5 MB e 500 rotas. Senha 10–128. Cadastro só com `ALLOW_REGISTRATION=true`. Limite de tentativas de login como hoje.
 
 **Importação:** aceita o formato próprio e OpenAPI 3.0/3.1, em JSON ou YAML, detectado pelo conteúdo. No OpenAPI: `{id}` vira `:id`; cada código vira uma resposta, com nome tirado da descrição; corpo do `example`, do primeiro `examples` ou gerado pelo esquema (com `$ref` local, sem laço infinito); a primeira 2xx fica respondendo; `default` é ignorado. Só `$ref` interno: **nunca buscar endereço externo**.
+`reason` das puladas: `ROUTE_EXISTS`, `UNSUPPORTED_METHOD` ou `INVALID_ROUTE`; o site traduz.
 **Exportação:** `{"mockingbird":1,"name","description","routes":[{method,path,name,delay,authType,authValue,headers,responses:[{name,statusCode,body}],activeIndex}]}`. Exportar e importar devolve o mesmo projeto.
 
 ## Telas
