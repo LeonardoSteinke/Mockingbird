@@ -8,11 +8,12 @@ export default defineConfig({
   ...base,
   testDir: '.',
   testMatch: 'photos.ts',
+  globalTeardown: './teardown.ts',
   outputDir: '../test-results',
   timeout: 180_000,
   projects: Object.entries(SIZES).flatMap(([size, viewport]) => (['light', 'dark'] as const).map(colorScheme => ({
     name: `${size}-${colorScheme === 'light' ? 'claro' : 'escuro'}`,
     use: { viewport, colorScheme, contextOptions: { reducedMotion: 'reduce' as const }, ...(size === 'celular' && { hasTouch: true, isMobile: true, deviceScaleFactor: 2 }) },
   }))),
-  webServer: (base.webServer as { cwd?: string }[]).map(server => ({ ...server, cwd: server.cwd ? '../../backend' : '..' })) as typeof base.webServer,
+  webServer: (base.webServer as { cwd?: string }[]).slice(0, 2).map(server => ({ ...server, cwd: server.cwd ? '../../backend' : '..' })) as typeof base.webServer,
 })
