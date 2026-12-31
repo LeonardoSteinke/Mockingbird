@@ -1,7 +1,8 @@
-import type { PrismaClient } from '@prisma/client';
+import type { PrismaClient, User } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { Router, type Request, type Response } from 'express';
-import { currentUser, publicUser, signToken, type User } from './auth.js';
+import { currentUser, publicUser, signToken } from './auth.js';
+import type { CallHub } from './callHub.js';
 import type { Config } from './config.js';
 import { ApiError, isPrismaError } from './errors.js';
 import { parse, smallBody } from './http.js';
@@ -49,7 +50,7 @@ export function publicAccountRoutes(
   return router;
 }
 
-export function accountRoutes(prisma: PrismaClient, config: Config) {
+export function accountRoutes(prisma: PrismaClient, config: Config, hub: CallHub) {
   const router = Router();
 
   router.get('/me', (_req, res) => { res.json(currentUser(res)); });
@@ -64,7 +65,10 @@ export function accountRoutes(prisma: PrismaClient, config: Config) {
         throw new ApiError('WRONG_PASSWORD', 'Current password is incorrect', 'currentPassword');
       password = await bcrypt.hash(newPassword, 10);
     }
-    sendSession(res, await prisma.user.update({ where: { id }, data: { name, password } }), config);
+    const user = await prisma.user.update({ where: { id }, data: { name, password } });
+    // As outras sessões acabam aqui, inclusive as transmissões já abertas
+    if (password) hub.closeUser(id);
+    sendSession(res, user, config);
   });
 
   return router;

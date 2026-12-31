@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import type { RequestHandler, Response } from 'express';
 import jwt from 'jsonwebtoken';
@@ -7,26 +8,40 @@ export type User = { id: number; login: string; name: string };
 
 export const publicUser = ({ id, login, name }: User): User => ({ id, login, name });
 
-export const signToken = (user: User, secret: string) =>
-  jwt.sign(publicUser(user), secret, { algorithm: 'HS256', expiresIn: '7d' });
+type Account = User & { password: string };
 
-/** A conta é lida do banco: um token de conta que não existe mais não vale. */
+/** Marca da senha atual: trocá-la invalida todos os tokens anteriores. Não revela nada do hash. */
+const sessionMark = ({ password }: Account, secret: string) =>
+  createHmac('sha256', secret).update(password).digest('base64url').slice(0, 16);
+
+export const signToken = (account: Account, secret: string) =>
+  jwt.sign({ ...publicUser(account), session: sessionMark(account, secret) }, secret, { algorithm: 'HS256', expiresIn: '7d' });
+
+/** A conta é lida do banco: não vale token de conta que não existe mais ou de antes da troca de senha. */
 export function authenticate(prisma: PrismaClient, secret: string): RequestHandler {
   return async (req, res, next) => {
     const token = /^Bearer (.+)$/.exec(req.header('Authorization') ?? '')?.[1];
     if (!token) throw new ApiError('UNAUTHORIZED', 'Access denied');
-    let id: unknown;
+    const invalid = () => new ApiError('UNAUTHORIZED', 'Invalid or expired token');
+    let payload: string | jwt.JwtPayload;
     try {
-      const payload = jwt.verify(token, secret, { algorithms: ['HS256'] });
-      id = typeof payload === 'object' ? payload.id : undefined;
+      payload = jwt.verify(token, secret, { algorithms: ['HS256'] });
     } catch {
-      throw new ApiError('UNAUTHORIZED', 'Invalid or expired token');
+      throw invalid();
     }
-    const user = typeof id === 'number' ? await prisma.user.findUnique({ where: { id } }) : null;
-    if (!user) throw new ApiError('UNAUTHORIZED', 'Invalid or expired token');
-    res.locals.user = publicUser(user);
+    const { id, session } = typeof payload === 'object' ? payload : {};
+    const findUser = async () => {
+      const account = typeof id === 'number' ? await prisma.user.findUnique({ where: { id } }) : null;
+      return account && session === sessionMark(account, secret) ? publicUser(account) : null;
+    };
+    const user = await findUser();
+    if (!user) throw invalid();
+    res.locals.user = user;
+    res.locals.isStillValid = async () => (await findUser()) !== null;
     next();
   };
 }
 
 export const currentUser = (res: Response) => res.locals.user as User;
+/** Para quem fica aberto por muito tempo: a senha pode ter mudado desde o começo do pedido. */
+export const isStillValid = (res: Response) => (res.locals.isStillValid as () => Promise<boolean>)();

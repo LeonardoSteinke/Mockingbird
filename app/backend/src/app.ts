@@ -50,7 +50,7 @@ export function createApp(prisma: PrismaClient, config: Config) {
 
   // Daqui para baixo, tudo exige sessão
   app.use(authenticate(prisma, config.jwtSecret));
-  app.use(accountRoutes(prisma, config));
+  app.use(accountRoutes(prisma, config, hub));
   app.use(transferRoutes(prisma));
   app.use(projectRoutes(prisma, projectId => {
     hub.closeProject(projectId);

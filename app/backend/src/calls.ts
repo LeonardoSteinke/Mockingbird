@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
-import { currentUser } from './auth.js';
+import { currentUser, isStillValid } from './auth.js';
 import type { CallHub } from './callHub.js';
 import { publicCall, type CallRecorder } from './callRecorder.js';
 import { ApiError } from './errors.js';
@@ -40,7 +40,8 @@ export function callRoutes(prisma: PrismaClient, hub: CallHub, recorder: CallRec
       'X-Accel-Buffering': 'no',
     });
     res.write(': connected\n\n');
-    hub.add(projectId, res);
+    hub.add(projectId, currentUser(res).id, res);
+    if (!(await isStillValid(res))) res.end();
   });
 
   return router;

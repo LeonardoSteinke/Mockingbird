@@ -6,7 +6,7 @@ const MAX_CLIENTS_PER_PROJECT = 20;
 
 /** Conexões ao vivo por projeto. */
 export class CallHub {
-  private readonly clients = new Map<number, Map<Response, { stalled: boolean }>>();
+  private readonly clients = new Map<number, Map<Response, { userId: number; stalled: boolean }>>();
   private readonly heartbeat: NodeJS.Timeout;
 
   constructor(heartbeatMs = 25_000) {
@@ -17,11 +17,11 @@ export class CallHub {
   isFull(projectId: number) { return this.count(projectId) >= MAX_CLIENTS_PER_PROJECT; }
   count(projectId: number) { return this.clients.get(projectId)?.size ?? 0; }
 
-  add(projectId: number, res: Response) {
+  add(projectId: number, userId: number, res: Response) {
     // Desconectou enquanto o dono era conferido: o 'close' já passou e não voltaria
     if (res.destroyed || res.closed) return;
     const project = this.clients.get(projectId) ?? new Map();
-    this.clients.set(projectId, project.set(res, { stalled: false }));
+    this.clients.set(projectId, project.set(res, { userId, stalled: false }));
     res.on('error', () => res.destroy());
     res.on('close', () => {
       project.delete(res);
@@ -38,6 +38,11 @@ export class CallHub {
 
   closeProject(projectId: number) {
     for (const res of this.clients.get(projectId)?.keys() ?? []) res.end();
+  }
+
+  closeUser(userId: number) {
+    for (const project of this.clients.values())
+      for (const [res, client] of project) if (client.userId === userId) res.end();
   }
 
   close() {

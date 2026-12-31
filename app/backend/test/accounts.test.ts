@@ -66,3 +66,34 @@ test('sessão ausente, forjada ou de conta inexistente não vale', async t => {
     assert.deepEqual([status, body.code], [401, 'UNAUTHORIZED']);
   }
 });
+
+test('trocar a senha encerra as outras sessões e a transmissão delas; mudar o nome não', async t => {
+  const { call, url } = await startApi(t);
+  const first = (await call('POST', '/register', account)).body.token;
+  const other = (await call('POST', '/login', { login: 'ana', password: PASSWORD })).body.token;
+  const { id } = (await call('POST', '/projects', { name: 'Loja' }, other)).body;
+  const stream = await fetch(`${url}/projects/${id}/calls/stream`, { headers: { Authorization: `Bearer ${other}` } });
+  const reader = stream.body!.getReader();
+  await reader.read();
+
+  const renamed = (await call('PUT', '/me', { name: 'Ana Maria' }, first)).body.token;
+  for (const token of [first, other, renamed]) assert.equal((await call('GET', '/me', undefined, token)).status, 200);
+
+  const changed = await call('PUT', '/me', { currentPassword: PASSWORD, newPassword: 'outra-senha-longa' }, first);
+  assert.equal((await call('GET', '/me', undefined, changed.body.token)).status, 200);
+  for (const token of [first, other, renamed]) {
+    const { status, body } = await call('GET', '/me', undefined, token);
+    assert.deepEqual([status, body.code], [401, 'UNAUTHORIZED']);
+  }
+  const end = await Promise.race([reader.read(), new Promise<{ done: string }>(resolve => setTimeout(resolve, 1000, { done: 'aberta' }))]);
+  assert.equal(end.done, true);
+  const payload = jwt.decode(changed.body.token) as jwt.JwtPayload;
+  assert.equal(String(payload.session).length, 16);
+});
+
+test('token de antes desta versão, sem a marca da senha, pede novo login', async t => {
+  const { call } = await startApi(t);
+  await call('POST', '/register', account);
+  const old = jwt.sign({ id: 1, login: 'ana', name: 'Ana' }, 'segredo', { algorithm: 'HS256', expiresIn: '7d' });
+  assert.equal((await call('GET', '/me', undefined, old)).status, 401);
+});
