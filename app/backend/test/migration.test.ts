@@ -25,7 +25,11 @@ test('SQLite no formato antigo é atualizado sem perder dados', async t => {
   before.close();
 
   const env = { ...process.env, DATABASE_URL: url };
-  for (let run = 0; run < 2; run++) execFileSync('npm', ['run', 'db:prepare'], { env, stdio: 'pipe' });
+  // Sem o `prisma generate` de db:prepare: ele trocaria o cliente em uso pelos outros testes
+  for (let run = 0; run < 2; run++) {
+    execFileSync(process.execPath, ['scripts/prepare-schema.js'], { env, stdio: 'pipe' });
+    execFileSync('npx', ['prisma', 'db', 'push'], { env, stdio: 'pipe' });
+  }
 
   const db = createClient({ url });
   const values = async (sql: string) => (await db.execute(sql)).rows.map(row => Array.from(row));
