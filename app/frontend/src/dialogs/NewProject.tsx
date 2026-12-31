@@ -3,12 +3,13 @@ import { DialogForm } from '../components/Dialog'
 import { Field } from '../components/fields'
 import { useTexts } from '../i18n'
 import { api } from '../lib/api'
-import { closeDialog } from '../lib/dialogs'
+import { closeDialog, openDialog } from '../lib/dialogs'
 import { fieldText } from '../lib/errors'
 import { useFormErrors } from '../lib/forms'
 import { queryClient } from '../lib/queryClient'
 import { navigate } from '../lib/router'
 import { notify } from '../lib/toast'
+import { Import } from './Import'
 
 export function NewProject() {
   const t = useTexts()
@@ -36,6 +37,7 @@ export function NewProject() {
     >
       <Field id="project-name" name="name" label={t.projects.name} maxLength={100} autoComplete="off" error={errors.name} />
       <Field id="project-description" name="description" label={t.projects.description} maxLength={500} autoComplete="off" />
+      <p className="suave">{t.projects.haveFile} <button type="button" className="elo" onClick={() => openDialog(<Import />)}>{t.projects.importInstead}</button></p>
     </DialogForm>
   )
 }

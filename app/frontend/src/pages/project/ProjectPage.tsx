@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'wouter'
 import { LoadError, Loading } from '../../components/feedback'
 import { CopyAddress } from '../../components/CopyAddress'
 import { Heading } from '../../components/Heading'
+import { Icon } from '../../components/Icon'
 import { TopBar } from '../../components/TopBar'
 import { Leave } from '../../dialogs/Leave'
 import { useTexts } from '../../i18n'
@@ -66,6 +68,9 @@ function ProjectBar({ project, heading }: { project: Project | undefined; headin
       {heading ? <Heading className="nome-projeto">{project?.name ?? t.routes.loading}</Heading> : <span className="nome-projeto">{project?.name}</span>}
       {project && <CopyAddress address={mockAddress(project.token)} />}
       <span className="cresce" />
+      {project && (
+        <Link className="b icone" href={`/project/${project.id}/settings`} aria-label={t.common.settings} title={t.common.settings}><Icon name="settings" /></Link>
+      )}
     </TopBar>
   )
 }
@@ -90,12 +95,12 @@ function Workspace({ project, routes, routeId }: { project: Project; routes: Rou
   usePreloadedEditor()
   useShortcuts(open)
 
-  const list = <RouteList projectId={project.id} address={address} routes={routes} openId={open?.id ?? null} />
+  const list = <RouteList project={project} address={address} routes={routes} openId={open?.id ?? null} />
   const center = open
     ? <OpenRoute key={open.id} route={open} routes={routes} address={address} />
     : (
       <div className="vazio">
-        {routes.length ? <><h2>{t.routes.noneOpen}</h2><p className="suave">{t.routes.noneOpenText}</p></> : <FirstRoute projectId={project.id} address={address} />}
+        {routes.length ? <><h2>{t.routes.noneOpen}</h2><p className="suave">{t.routes.noneOpenText}</p></> : <FirstRoute project={project} address={address} />}
       </div>
     )
   const calls = <CallList feed={feed} projectId={project.id} route={open} />

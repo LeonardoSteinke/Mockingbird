@@ -24,7 +24,7 @@ async function write(projectId: number, change: (routes: Route[]) => Route[]) {
 }
 const writeRoute = (route: Route) => write(route.projectId, routes =>
   routes.some(({ id }) => id === route.id) ? routes.map(old => (old.id === route.id ? route : old)) : [...routes, route])
-const refetch = (projectId: number) => queryClient.invalidateQueries({ queryKey: key(projectId) })
+export const refetch = (projectId: number) => queryClient.invalidateQueries({ queryKey: key(projectId) })
 
 export const activeOf = (route: Route): MockResponse =>
   route.responses.find(({ id }) => id === route.activeResponseId) ?? route.responses[0]!

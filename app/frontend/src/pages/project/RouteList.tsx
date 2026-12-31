@@ -5,7 +5,7 @@ import { Eye, PathText, Status } from '../../components/marks'
 import { NewRoute } from '../../dialogs/NewRoute'
 import { useTexts } from '../../i18n'
 import { singing } from '../../lib/calls'
-import type { Route } from '../../lib/contract'
+import type { Project, Route } from '../../lib/contract'
 import { openDialog } from '../../lib/dialogs'
 import { dirtyIn, drafts } from '../../lib/drafts'
 import { useLayout } from '../../lib/layout'
@@ -15,7 +15,7 @@ import { filter } from '../../lib/workspace'
 import { matching } from './filter'
 import { FirstRoute } from './FirstRoute'
 
-export function RouteList({ projectId, address, routes, openId }: { projectId: number; address: string; routes: Route[]; openId: number | null }) {
+export function RouteList({ project, address, routes, openId }: { project: Project; address: string; routes: Route[]; openId: number | null }) {
   const t = useTexts()
   const layout = useLayout()
   const text = useStore(filter)
@@ -38,7 +38,7 @@ export function RouteList({ projectId, address, routes, openId }: { projectId: n
     <>
       <div className="col-topo">
         <h2 className="cresce">{t.routes.title}</h2>
-        <button type="button" className="b borda" onClick={() => openDialog(<NewRoute projectId={projectId} />)}><Icon name="plus" />{t.routes.new}</button>
+        <button type="button" className="b borda" onClick={() => openDialog(<NewRoute projectId={project.id} />)}><Icon name="plus" />{t.routes.new}</button>
       </div>
       {(routes.length > 5 || text) && (
         <div className="filtro">
@@ -53,7 +53,7 @@ export function RouteList({ projectId, address, routes, openId }: { projectId: n
         {routes.length === 0 && (
           <div className="vazio estreito">
             <p className="suave">{t.routes.none}</p>
-            {layout === 'celular' && <FirstRoute projectId={projectId} address={address} />}
+            {layout === 'celular' && <FirstRoute project={project} address={address} />}
           </div>
         )}
         {routes.length > 0 && shown.length === 0 && (

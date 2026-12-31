@@ -14,6 +14,7 @@ import { Projects } from './pages/Projects'
 import { SignIn } from './pages/SignIn'
 
 const ProjectPage = lazy(() => import('./pages/project/ProjectPage'))
+const ProjectSettings = lazy(() => import('./pages/project/ProjectSettings'))
 
 export function App() {
   return (
@@ -50,6 +51,9 @@ function Screens() {
     <Switch>
       <Route path="/projects"><Projects /></Route>
       <Route path="/project/:id/route/:routeId">{params => <Project id={params.id} routeId={params.routeId} />}</Route>
+      <Route path="/project/:id/settings">
+        {({ id }) => (isId(id) ? <Suspense><ProjectSettings key={id} projectId={Number(id)} /></Suspense> : <NotFound />)}
+      </Route>
       <Route path="/project/:id">{params => <Project id={params.id} />}</Route>
       {['/', '/login', '/register', '/auth'].map(path => <Route key={path} path={path}><Redirect to="/projects" replace /></Route>)}
       <Route><NotFound /></Route>

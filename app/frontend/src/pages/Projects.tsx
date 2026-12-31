@@ -3,6 +3,7 @@ import { Link } from 'wouter'
 import { Loading, LoadError } from '../components/feedback'
 import { Heading } from '../components/Heading'
 import { TopBar } from '../components/TopBar'
+import { Import } from '../dialogs/Import'
 import { NewProject } from '../dialogs/NewProject'
 import { useTexts } from '../i18n'
 import { api } from '../lib/api'
@@ -25,7 +26,12 @@ export function Projects() {
         <div className="pagina">
           <div className="topo">
             <div className="cresce"><Heading>{t.projects.title}</Heading></div>
-            {!!data?.length && <button type="button" className="b cheio" onClick={() => openDialog(<NewProject />)}>{t.projects.new}</button>}
+            {!!data?.length && (
+              <>
+                <button type="button" className="b borda" onClick={() => openDialog(<Import />)}>{t.projects.import}</button>
+                <button type="button" className="b cheio" onClick={() => openDialog(<NewProject />)}>{t.projects.new}</button>
+              </>
+            )}
           </div>
           {data ? data.length ? <List projects={data} /> : <Empty />
             : error ? <LoadError title={t.projects.loadError} detail={errorText(t, error)} onRetry={() => void refetch()} retrying={isFetching} />
@@ -44,6 +50,7 @@ function Empty() {
       <p className="suave">{t.projects.emptyText}</p>
       <div className="fila">
         <button type="button" className="b cheio" onClick={() => openDialog(<NewProject />)}>{t.projects.create}</button>
+        <button type="button" className="b borda" onClick={() => openDialog(<Import />)}>{t.projects.importOpenApi}</button>
       </div>
     </div>
   )

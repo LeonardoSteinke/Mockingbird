@@ -51,6 +51,9 @@ export function clearDraft(responseId: number) {
   put(rest)
 }
 
+export const dropProjectDrafts = (projectId: number) =>
+  put(Object.fromEntries(Object.entries(drafts.get()).filter(([, draft]) => draft.projectId !== projectId)))
+
 /** Respostas com o corpo a caminho do servidor. */
 export const saving = createStore<ReadonlySet<number>>(new Set())
 
