@@ -24,9 +24,9 @@ Projeto, **Rota** (antes "endpoint"), **Resposta** (antes "cenário"), **respond
 - Caminho com parâmetros: segmento `:nome` casa com exatamente um segmento, decodificado. Barra final é ignorada na comparação. Ganha a rota com mais segmentos fixos, comparando da esquerda para a direita; exata sempre vence.
 - Duas rotas de mesmo método com a mesma forma (`/a/:id` e `/a/:x`) são conflito: 409.
 - `HEAD` sem rota própria usa a de `GET`, sem corpo. `OPTIONS` com `Access-Control-Request-Method` é preflight: 204. Outro `OPTIONS` pode ter rota.
-- Autenticação da rota (bearer/basic), atraso, cabeçalhos, CORS aberto, cabeçalhos bloqueados (`security.ts`) e o isolamento por CSP `sandbox` continuam iguais. Nenhuma dessas proteções pode sair.
+- Autenticação da rota (bearer/basic), atraso, cabeçalhos, CORS aberto, cabeçalhos bloqueados (`security.ts`) e o isolamento por CSP `sandbox` continuam iguais. Nenhuma dessas proteções pode sair, nem em resposta de erro. Também são bloqueados, ao salvar e ao responder, os cabeçalhos que mexem no transporte ou no proxy: `Trailer`, `Transfer-Encoding`, `Content-Length`, `Connection`, `Keep-Alive`, `Upgrade` e `X-Accel-*`. `Content-Type` inválido é recusado ao salvar.
 - Corpo aceito em qualquer tipo, até 1 MB. Se for JSON inválido, o mock responde normalmente: não é papel dele validar.
-- A resposta sai **exatamente como foi escrita**, com o `Content-Type` da rota (JSON, se não houver). Corpo vazio sai vazio e JSON inválido sai inválido: testar resposta quebrada é um uso legítimo, e quem avisa do erro é o editor. 204 e 304 nunca têm corpo. O mock não inventa erro 500.
+- A resposta sai **exatamente como foi escrita**, com o `Content-Type` da rota (JSON, se não houver). Corpo vazio sai vazio e JSON inválido sai inválido: testar resposta quebrada é um uso legítimo, e quem avisa do erro é o editor. 204 e 304 nunca têm corpo. O mock não inventa erro 500, nem 304 por ETag próprio.
 - Toda chamada é registrada, inclusive 404 e 401 de rota; token inválido não.
 
 ## Banco
@@ -36,6 +36,7 @@ Mudanças, com uma migração nova em SQL que **preserva os dados** e roda sozin
 - `Response`: `+ name String @default("")`, `+ order Int @default(0)`. Pode haver várias com o mesmo código.
 - `Endpoint`: `+ activeResponseId Int?`. Saem `statusCode`, `responseBody` e `activeResponseStatusCode`, depois de a migração: criar uma resposta para rota que não tenha nenhuma, e preencher `activeResponseId` com a resposta que o mock **atual** devolveria (código `activeResponseStatusCode`, senão a primeira).
 - `Call`: `id, projectId, endpointId?, method, path, query, requestHeaders, requestBody, statusCode, responseBody, durationMs, createdAt`. Corpos cortados em 64 KB, com indicação de corte. `Authorization`, `Cookie`, `Proxy-Authorization` e `X-Api-Key` guardados só como `•••`. Mantém as 500 mais recentes por projeto. Sem IP. Apagar rota mantém as chamadas.
+- A migração é atômica: interrompida, não deixa nada pela metade, e a subida seguinte se resolve sozinha.
 - SQLite (sem Docker) continua funcionando.
 
 ## API
@@ -87,7 +88,7 @@ type Method   = 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'|'HEAD'|'OPTIONS'
 | `DELETE /projects/:id/calls` | | 204 |
 | `GET /projects/:id/calls/stream` | | SSE: `data: <Call>`; `: heartbeat` a cada 25 s |
 
-Limites: nome 100, descrição 500, caminho 2048, corpo da resposta 1 MB, atraso 0–30000 ms, código 200–599, 50 respostas por rota, importação 5 MB e 500 rotas. Senha 10–128. Cadastro só com `ALLOW_REGISTRATION=true`. Limite de tentativas de login como hoje.
+Limites: nome 100, descrição 500, caminho 2048, corpo da resposta 1 MB, atraso 0–30000 ms, código 200–599, 50 respostas por rota, 50 MB de respostas por projeto (`TOO_LARGE`; projeto antigo acima disso continua respondendo e só não cresce), importação 5 MB e 500 rotas. Senha 10–128; trocá-la encerra as outras sessões, e `PUT /me` devolve um token novo. Na atualização, todos entram de novo uma vez. Cadastro só com `ALLOW_REGISTRATION=true`. Limite de tentativas de login como hoje.
 
 `callCount24h` conta só o que está guardado (500 por projeto): de 500 para cima, a tela mostra "500+". `limit` de chamadas vai até 100. Até 20 transmissões ao vivo por projeto.
 
