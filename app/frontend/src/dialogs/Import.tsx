@@ -95,7 +95,7 @@ function Result({ result: { project, created, skipped }, into }: { result: Impor
   }
   return (
     <div className="dlg">
-      <DialogTitle focus>{t.import.created(created)}</DialogTitle>
+      <DialogTitle>{t.import.created(created)}</DialogTitle>
       {!into && <p className="quebra">{t.import.inProject} <strong>{project.name}</strong>.</p>}
       {skipped.length > 0 && (
         <>
@@ -107,7 +107,7 @@ function Result({ result: { project, created, skipped }, into }: { result: Impor
           </ul>
         </>
       )}
-      <div className="acoes"><button type="button" className="b cheio" onClick={finish}>{into ? t.import.seeRoutes : t.import.openProject}</button></div>
+      <div className="acoes"><button type="button" className="b cheio" autoFocus onClick={finish}>{into ? t.import.seeRoutes : t.import.openProject}</button></div>
     </div>
   )
 }

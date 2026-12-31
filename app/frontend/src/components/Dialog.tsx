@@ -37,8 +37,8 @@ function Shell({ children, className, opener }: { children: ReactNode; className
   )
 }
 
-export function DialogTitle({ children, focus }: { children: ReactNode; focus?: boolean }) {
-  return <h2 id="dialog-title" tabIndex={focus ? -1 : undefined} data-focus={focus || undefined} className="outline-none quebra">{children}</h2>
+export function DialogTitle({ children }: { children: ReactNode }) {
+  return <h2 id="dialog-title" className="quebra">{children}</h2>
 }
 
 /** Título, campos e botões. `busy` segura o segundo envio. */

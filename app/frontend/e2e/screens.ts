@@ -14,7 +14,7 @@ export const SCREENS: [name: string, path: (seed: Seed) => string, open?: (page:
   ['novo-projeto', () => '/projects', page => page.locator('.topo .b.cheio').click()],
   ['importar', () => '/projects', page => page.locator('.topo .b.borda').click()],
   ['busca', inRoute(0), async page => { await expect(page.locator('.cm-content')).toBeVisible(); await page.keyboard.press('Control+k') }],
-  ['ajuda', () => '/projects', page => page.keyboard.press('?')],
+  ['ajuda', () => '/projects', async page => { await page.keyboard.press('?'); await expect(page.locator('dialog .atalhos')).toBeVisible() }],
   ['menu', () => '/projects', page => page.locator('.barra [aria-haspopup=menu]').click()],
   ['projeto', ({ shop }) => `/project/${shop.id}`, page => expect(page.locator('.rota').first()).toBeVisible()],
   ['corpo', inRoute(2), page => expect(page.locator('.cm-content')).toBeVisible()],

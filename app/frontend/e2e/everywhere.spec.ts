@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { gzipSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
 import { enter } from './helpers'
 import { SCREENS } from './screens'
@@ -37,13 +38,38 @@ for (const theme of ['light', 'dark'] as const) {
   })
 }
 
-test('nada rola para o lado, nem em 320 px', async ({ page }) => {
-  test.setTimeout(180_000)
+/** Títulos e controles que se cruzam na tela, já descontado o que a rolagem esconde. */
+const overlaps = (page: Page) => page.evaluate(() => {
+  const root = document.querySelector('dialog[open]') ?? document
+  const boxes = [...root.querySelectorAll<HTMLElement>('h1, h2, h3, button, a[href], input, select, textarea, small')].flatMap(element => {
+    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || element.closest('.so-leitor, .senha .b, .avisos, .menu')) return []
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const own = /^(H\d|SMALL)$/.test(element.tagName) ? range.getBoundingClientRect() : element.getBoundingClientRect()
+    let { left, right, top, bottom } = own
+    for (let up: HTMLElement | null = element; up && up !== document.body; up = up.parentElement) {
+      const style = getComputedStyle(up)
+      if (['fixed', 'sticky'].includes(style.position)) return []
+      if (up === element || style.overflow === 'visible') continue
+      const clip = up.getBoundingClientRect()
+      left = Math.max(left, clip.left); right = Math.min(right, clip.right); top = Math.max(top, clip.top); bottom = Math.min(bottom, clip.bottom)
+    }
+    return [{ element, left, right, top, bottom }]
+  })
+  return boxes.flatMap((a, i) => boxes.slice(i + 1).filter(b =>
+    !a.element.contains(b.element) && !b.element.contains(a.element)
+    && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2,
+  ).map(b => `${a.element.textContent || a.element.id} × ${b.element.textContent || b.element.id}`))
+})
+
+test('nada rola para o lado nem fica por cima de outra coisa, desde 320 px', async ({ page }) => {
+  test.setTimeout(240_000)
   const data = await enter(page)
-  for (const width of [320, page.viewportSize()!.width, 820]) {
+  for (const width of [320, 340, page.viewportSize()!.width, 820]) {
     await page.setViewportSize({ width, height: 800 })
     await eachScreen(page, async name => {
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${name} em ${width}`).toBeLessThanOrEqual(0)
+      expect.soft(await overlaps(page), `${name} em ${width}`).toEqual([])
     }, data)
   }
 })
@@ -56,7 +82,7 @@ test('no celular, todo controle tem ao menos 44 por 44', async ({ page }, info) 
       const dialog = document.querySelector('dialog[open]')
       return [...(dialog ?? document).querySelectorAll<HTMLElement>('a[href], button, select, input, textarea, [role=option], label:has(input)')]
         // Link dentro de frase não conta; caixinha e opção têm o rótulo inteiro como alvo
-        .filter(element => !element.closest('p, .veredito, #body-state') && !element.matches('label input') && element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        .filter(element => !element.closest('p, #body-state') && !element.matches('label input') && element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
         .map(element => ({ element, box: element.getBoundingClientRect() }))
         .filter(({ box }) => box.width > 1 && (box.width < 43.5 || box.height < 43.5))
         .map(({ element, box }) => `${element.className || element.id}: ${Math.round(box.width)}×${Math.round(box.height)}`)
@@ -79,6 +105,30 @@ test('nenhum pedido sai do próprio site, e a primeira carga não traz o editor'
   await enter(page, ({ shop }) => `/project/${shop.id}`)
   await expect(page.locator('.rota').first()).toBeVisible()
   expect(outside).toEqual([])
+})
+
+test('abrir direto um projeto baixa até 200 KB, sem contar o editor', async ({ page }) => {
+  const sizes: Promise<number>[] = []
+  page.on('response', response => {
+    const { host, pathname } = new URL(response.url())
+    if (host !== 'localhost:5190' || pathname.startsWith('/api') || pathname.includes('CodeEditor')) return
+    sizes.push(response.body().then(body => (/\.(woff2|webp|png)$/.test(pathname) ? body.length : gzipSync(body, { level: 6 }).length)))
+  })
+  await enter(page, ({ shop }) => `/project/${shop.id}`)
+  await expect(page.locator('.rota').first()).toBeVisible()
+  await page.waitForLoadState('load')
+  await page.waitForTimeout(500)
+  const total = (await Promise.all(sizes)).reduce((sum, size) => sum + size, 0) / 1024
+  console.log(`projeto aberto direto: ${total.toFixed(1)} KB`)
+  expect(total).toBeLessThan(200)
+})
+
+test('em inglês, a lista diz a frase inteira e a resposta ativa não se confunde com a lista ao vivo', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('language', 'en'))
+  const data = await enter(page)
+  if (info.project.name === 'celular') await expect(page.locator('a.linha-projeto').first()).toContainText(/Last call\s\d+ \w+ ago/)
+  await page.goto(`/project/${data.shop.id}/route/${data.routes[0]!.id}`)
+  await expect(page.locator('.resposta.viva .diz')).toHaveText('responding')
 })
 
 test('em inglês, nada fica em português', async ({ page }) => {

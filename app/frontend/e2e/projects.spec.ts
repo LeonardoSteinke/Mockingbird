@@ -42,6 +42,7 @@ test('exportar e importar recria o projeto igual', async ({ page }) => {
   await page.locator('input[type=file]').setInputFiles({ name: 'loja.json', mimeType: 'application/json', buffer })
   await page.getByRole('button', { name: 'Importar projeto' }).click()
   await expect(page.getByRole('heading', { name: '7 rotas criadas' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Abrir projeto' })).toBeFocused()
   await page.getByRole('button', { name: 'Abrir projeto' }).click()
   await expect(page.locator('.rota')).toHaveCount(7)
   const id = Number(/project\/(\d+)/.exec(page.url())![1])

@@ -3,6 +3,7 @@
 .folha { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
 .folha > main { background: var(--peito); }
 .pagina { max-width: 1040px; margin: 0 auto; padding: var(--e8) var(--e6) var(--e16); }
+.pagina > .topo .cresce { flex-basis: auto; }
 .pagina > .topo { display: flex; align-items: center; gap: var(--e4); flex-wrap: wrap; margin-bottom: var(--e6); }
 .linha-projeto { display: grid; grid-template-columns: minmax(0, 1fr) 90px 170px 170px; gap: var(--e4); align-items: baseline; padding: var(--e4) var(--e3); margin: 0 calc(var(--e3) * -1); text-decoration: none; border-top: 1px solid var(--linha); }
 .linha-projeto.cabeca { border: 0; padding-bottom: var(--e2); font-size: var(--t-14); color: var(--tinta-2); }

@@ -29,8 +29,8 @@ export function TestPanel({ route, address }: { route: Route; address: string })
     void runTest(address, route)
   }
   return (
-    <div className="formulario">
-      <form ref={form} id="test-form" className="formulario p-0!" noValidate onSubmit={event => { event.preventDefault(); submit() }}>
+    <div className="teste">
+      <form ref={form} id="test-form" className="formulario" noValidate onSubmit={event => { event.preventDefault(); submit() }}>
         {params.length > 0 && (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
             {params.map(name => (
@@ -66,15 +66,16 @@ export function TestPanel({ route, address }: { route: Route; address: string })
 function Result({ result }: { result: TestResult }) {
   const t = useTexts()
   const lang = useStore(language)
-  const box = useRef<HTMLElement>(null)
-  useEffect(() => { box.current?.scrollIntoView({ block: 'nearest' }) }, [result])
+  const verdict = useRef<HTMLDivElement>(null)
+  // Só o veredito: trazer o corpo inteiro tiraria os campos da tela
+  useEffect(() => { verdict.current?.scrollIntoView({ block: 'nearest' }) }, [result])
   return (
-    <section className="bloco" aria-label={t.test.result} ref={box}>
+    <section className="bloco" aria-label={t.test.result}>
       {result.kind === 'failed' && <p className="erro-texto" role="alert">{t.test.failed}</p>}
       {result.kind === 'redirect' && <p role="status">{t.test.redirect}</p>}
       {result.kind === 'answer' && (
         <>
-          <div className="veredito" role="status">
+          <div className="veredito" role="status" ref={verdict}>
             <Status code={result.statusCode} />
             {result.name && <strong className="quebra">{result.name}</strong>}
             <span className="suave">{result.ms} ms, {result.body ? formatSize(byteLength(result.body), lang) : t.common.noBodySize}</span>

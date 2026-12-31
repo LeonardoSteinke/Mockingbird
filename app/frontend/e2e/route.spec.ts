@@ -203,7 +203,8 @@ test('a última resposta não pode ser apagada, e a tela diz por quê', async ({
   await openRoute(page, 5)
   const button = page.getByRole('button', { name: 'Apagar resposta' })
   await expect(button).toBeDisabled()
-  await expect(button).toHaveAttribute('title', 'A rota precisa de ao menos uma resposta.')
+  await expect(page.getByText('A rota precisa de ao menos uma resposta.')).toBeVisible()
+  await expect(button).toHaveAccessibleDescription('A rota precisa de ao menos uma resposta.')
 })
 
 test('reordenar por teclado, menu e mouse continua depois de recarregar', async ({ page }) => {
