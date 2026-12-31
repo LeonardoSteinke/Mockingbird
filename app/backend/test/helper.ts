@@ -65,3 +65,9 @@ export async function newProject(as: As) {
   const { body } = await as('POST', '/projects', { name: 'Loja' });
   return body as { id: number; token: string };
 }
+
+export async function newRoute(as: As, projectId: number, input: Record<string, unknown>) {
+  const { status, body, text } = await as('POST', `/projects/${projectId}/routes`, { method: 'GET', ...input });
+  if (status !== 201) throw new Error(text);
+  return body;
+}

@@ -4,6 +4,8 @@ import { ApiError, notFound } from './errors.js';
 
 /** Corpo comum da API. */
 export const smallBody = express.json({ limit: '100kb' });
+/** Rotas e respostas: um corpo de 1 MB cresce quando vira texto dentro de JSON. */
+export const routeBody = express.json({ limit: '2500kb' });
 
 export function parse<T extends z.ZodType>(schema: T, data: unknown): z.output<T> {
   const result = schema.safeParse(data);
