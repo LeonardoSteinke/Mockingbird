@@ -4,12 +4,13 @@ import { Field } from '../components/fields'
 import { useTexts } from '../i18n'
 import type { ResponseInput, Route } from '../lib/contract'
 import { closeDialog } from '../lib/dialogs'
+import { drafts, isDirty } from '../lib/drafts'
 import { fieldText } from '../lib/errors'
 import { useFormErrors } from '../lib/forms'
-import { createResponse } from '../lib/routes'
+import { createResponse, editedIn } from '../lib/routes'
 import { isStatusCode } from '../lib/status'
 import { notify } from '../lib/toast'
-import { editing } from '../lib/workspace'
+import { editing, tab } from '../lib/workspace'
 
 export function NewResponse({ route }: { route: Route }) {
   const t = useTexts()
@@ -17,7 +18,9 @@ export function NewResponse({ route }: { route: Route }) {
   const create = useMutation({
     mutationFn: (input: ResponseInput) => createResponse(route, input),
     onSuccess({ response }) {
-      editing.set(response.id)
+      // Texto pendente fica à vista; a resposta nova espera na lista
+      if (!isDirty(drafts.get(), editedIn(route, editing.get()))) editing.set(response.id)
+      tab.set('body')
       closeDialog()
       notify(t.responses.created)
     },

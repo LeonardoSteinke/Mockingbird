@@ -52,7 +52,7 @@ export default function CodeEditor({ value, label, describedBy, errorLine, plain
   const changed = useEffectEvent((text: string) => onChange(text))
   const escaped = useEffectEvent(() => onEscape())
   const languageFor = (): Extension => (plain ? [] : json())
-  const ariaFor = () => EditorView.contentAttributes.of({ 'aria-label': label, 'aria-describedby': describedBy, autocapitalize: 'off', spellcheck: 'false' })
+  const ariaFor = () => EditorView.contentAttributes.of({ 'aria-label': label, 'aria-describedby': describedBy, autocapitalize: 'off', tabindex: '0', spellcheck: 'false' })
 
   const start = useEffectEvent((text: string) => EditorState.create({
     doc: text,

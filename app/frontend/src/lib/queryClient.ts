@@ -10,10 +10,11 @@ export const queryClient = new QueryClient({
 })
 
 /** Os dados de uma conta não podem aparecer para a próxima. */
-let account = session.get()?.user?.id
+let known = session.get()
 session.subscribe(() => {
-  const next = session.get()
-  if (next?.user?.id === account) return
-  if (next || !account) queryClient.clear()
-  account = next?.user?.id
+  const before = known
+  known = session.get()
+  // Reler a conta com o mesmo token não é trocar de conta
+  if (!known || known.token === before?.token || (known.user && known.user.id === before?.user?.id)) return
+  queryClient.clear()
 })

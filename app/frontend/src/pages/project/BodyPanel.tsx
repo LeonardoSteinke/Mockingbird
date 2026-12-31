@@ -64,7 +64,7 @@ export function BodyPanel({ route, response }: { route: Route; response: MockRes
       </div>
       <div className="editor">
         <EditorFallback fallback={<PlainEditor {...props} />}>
-          <Suspense fallback={<pre className="espera-editor" aria-busy="true"><Json text={text} /></pre>}>
+          <Suspense fallback={<pre className="espera-editor" aria-busy="true" tabIndex={0}><Json text={text} /></pre>}>
             <CodeEditor key={response.id} ref={editor} {...props} />
           </Suspense>
         </EditorFallback>

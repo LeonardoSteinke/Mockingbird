@@ -14,7 +14,7 @@ export const en: Texts = {
     LOGIN_TAKEN: 'That username is taken. Choose another.',
     WRONG_PASSWORD: 'Current password is wrong.',
     LAST_RESPONSE: 'A route needs at least one response.',
-    TOO_LARGE: 'Too large: 1 MB per body, 5 MB per file.',
+    TOO_LARGE: 'Over the accepted size: 1 MB per body, 5 MB per file and 50 MB of responses per project.',
     RATE_LIMITED: 'Too many attempts. Wait a few minutes and try again.',
     INVALID_IMPORT: 'Unrecognized format. Use OpenAPI 3 or a file exported from Mockingbird.',
     INTERNAL: 'The server failed. Try again.',

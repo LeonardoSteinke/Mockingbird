@@ -14,7 +14,7 @@ export const pt = {
     LOGIN_TAKEN: 'Este usuário já existe. Escolha outro.',
     WRONG_PASSWORD: 'A senha atual não confere.',
     LAST_RESPONSE: 'A rota precisa de ao menos uma resposta.',
-    TOO_LARGE: 'Passou do tamanho aceito: 1 MB por corpo, 5 MB por arquivo.',
+    TOO_LARGE: 'Passou do tamanho aceito: 1 MB por corpo, 5 MB por arquivo e 50 MB de respostas por projeto.',
     RATE_LIMITED: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
     INVALID_IMPORT: 'Não reconheci o formato. Use OpenAPI 3 ou um arquivo exportado do Mockingbird.',
     INTERNAL: 'O servidor falhou. Tente de novo.',

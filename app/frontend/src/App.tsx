@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect } from 'react'
 import { Redirect, Route, Router, Switch } from 'wouter'
+import { CrashGuard } from './components/CrashGuard'
 import { DialogHost } from './components/Dialog'
 import { Toasts } from './components/feedback'
 import { Search } from './dialogs/Search'
@@ -26,8 +27,10 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Router hook={useAppLocation}>
-        <Screens />
-        <DialogHost />
+        <CrashGuard>
+          <Screens />
+          <DialogHost />
+        </CrashGuard>
       </Router>
       <Toasts />
     </QueryClientProvider>

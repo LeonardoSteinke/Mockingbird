@@ -16,5 +16,5 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["vite.config.ts", "test"]
+  "include": ["vite.config.ts", "playwright.config.ts", "test", "e2e"]
 }
