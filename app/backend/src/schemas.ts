@@ -98,3 +98,4 @@ export type RouteInput = z.output<typeof routeInput>;
 
 const id = z.number().int().positive();
 export const orderInput = z.object({ ids: z.array(id).max(10_000) });
+export const activeInput = z.object({ responseId: id });

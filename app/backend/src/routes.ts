@@ -10,7 +10,7 @@ import {
   insertRoutes, ownedRoute, publicRoute, routeData, routeExists, takenRoutes, withResponses, type StoredRoute,
 } from './routeStore.js';
 import {
-  MAX_RESPONSES, orderInput, responseInput, responsePatch, routeInput, routePatch, type RouteInput,
+  activeInput, MAX_RESPONSES, orderInput, responseInput, responsePatch, routeInput, routePatch, type RouteInput,
 } from './schemas.js';
 
 export function routeRoutes(prisma: PrismaClient) {
@@ -108,6 +108,14 @@ export function routeRoutes(prisma: PrismaClient) {
         responses: responses.map(({ name, statusCode, body }) => ({ name, statusCode, body })),
         activeIndex: Math.max(0, responses.findIndex(response => response.id === activeResponseId)),
       });
+    }));
+  });
+
+  router.put('/routes/:id/active', smallBody, async (req, res) => {
+    const { responseId } = parse(activeInput, req.body);
+    res.json(await change(res, idParam(req), async route => {
+      if (!route.responses.some(response => response.id === responseId)) throw notFound();
+      await prisma.endpoint.update({ where: { id: route.id }, data: { activeResponseId: responseId } });
     }));
   });
 
