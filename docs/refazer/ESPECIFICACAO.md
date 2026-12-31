@@ -26,6 +26,7 @@ Projeto, **Rota** (antes "endpoint"), **Resposta** (antes "cenário"), **respond
 - `HEAD` sem rota própria usa a de `GET`, sem corpo. `OPTIONS` com `Access-Control-Request-Method` é preflight: 204. Outro `OPTIONS` pode ter rota.
 - Autenticação da rota (bearer/basic), atraso, cabeçalhos, CORS aberto, cabeçalhos bloqueados (`security.ts`) e o isolamento por CSP `sandbox` continuam iguais. Nenhuma dessas proteções pode sair.
 - Corpo aceito em qualquer tipo, até 1 MB. Se for JSON inválido, o mock responde normalmente: não é papel dele validar.
+- A resposta sai **exatamente como foi escrita**, com o `Content-Type` da rota (JSON, se não houver). Corpo vazio sai vazio e JSON inválido sai inválido: testar resposta quebrada é um uso legítimo, e quem avisa do erro é o editor. 204 e 304 nunca têm corpo. O mock não inventa erro 500.
 - Toda chamada é registrada, inclusive 404 e 401 de rota; token inválido não.
 
 ## Banco
@@ -88,6 +89,8 @@ type Method   = 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'|'HEAD'|'OPTIONS'
 
 Limites: nome 100, descrição 500, caminho 2048, corpo da resposta 1 MB, atraso 0–30000 ms, código 200–599, 50 respostas por rota, importação 5 MB e 500 rotas. Senha 10–128. Cadastro só com `ALLOW_REGISTRATION=true`. Limite de tentativas de login como hoje.
 
+`callCount24h` conta só o que está guardado (500 por projeto): de 500 para cima, a tela mostra "500+". `limit` de chamadas vai até 100. Até 20 transmissões ao vivo por projeto.
+
 **Importação:** aceita o formato próprio e OpenAPI 3.0/3.1, em JSON ou YAML, detectado pelo conteúdo. No OpenAPI: `{id}` vira `:id`; cada código vira uma resposta, com nome tirado da descrição; corpo do `example`, do primeiro `examples` ou gerado pelo esquema (com `$ref` local, sem laço infinito); a primeira 2xx fica respondendo; `default` é ignorado. Só `$ref` interno: **nunca buscar endereço externo**.
 `reason` das puladas: `ROUTE_EXISTS`, `UNSUPPORTED_METHOD` ou `INVALID_ROUTE`; o site traduz.
 **Exportação:** `{"mockingbird":1,"name","description","routes":[{method,path,name,delay,authType,authValue,headers,responses:[{name,statusCode,body}],activeIndex}]}`. Exportar e importar devolve o mesmo projeto.
@@ -122,7 +125,7 @@ Salvar: a troca de resposta e os campos curtos valem na hora; o **corpo** tem Sa
 
 - **Back:** Express 5, Prisma, TypeScript. Quebrar o `server.ts` único em módulos por assunto. Validação com zod. App exportável para teste, sem abrir porta. Testes de integração com SQLite temporário **e** uma verificação da migração num PostgreSQL com dados do formato antigo.
 - **Front:** React 19, Vite, Tailwind 4, TanStack Query, wouter, Radix só no que for usado, CodeMirror 6 carregado sob demanda. Sem componente morto. Tipos do contrato num arquivo só. Teste ponta a ponta com Playwright.
-- `Dockerfile`, `docker-compose.yml`, nomes de container, variáveis do `.env` e portas continuam compatíveis com quem já instalou. `ALLOWED_ORIGINS` continua valendo.
+- `Dockerfile`, `docker-compose.yml`, nomes de container, variáveis do `.env` e portas continuam compatíveis com quem já instalou. O proxy aceita corpo de até 12 MB (`client_max_body_size 12m`), senão a importação falha. `ALLOWED_ORIGINS` continua valendo.
 - Lockfiles: ver `docs/DESENVOLVIMENTO.md`; o Docker usa o de cada app.
 - Metas: primeira carga até 200 KB comprimidos sem o editor; sem vulnerabilidade conhecida em produção.
 
