@@ -4,6 +4,7 @@ import { SCREENS } from './screens'
 
 test('fotos', async ({ page }, { project }) => {
   const photo = async (name: string) => {
+    await page.mouse.move(0, 0)
     await page.evaluate(() => document.fonts.ready)
     await page.waitForTimeout(250)
     await page.screenshot({ path: `photos/${name}-${project.name}.png` })

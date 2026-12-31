@@ -120,6 +120,9 @@ a.nome-projeto { line-height: 44px; }
 .item:focus-visible { outline-offset: -2px; }
 dialog { margin: auto; border: 0; padding: 0; color: inherit; background: var(--peito); border-radius: var(--r-camada); box-shadow: var(--sombra); width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; }
 dialog::backdrop { background: var(--veu); }
+fieldset.bloco .campo { width: 100%; }
+.bloco { display: grid; gap: var(--e2); min-width: 0; }
+.bloco-topo { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
 dialog .dlg { padding: var(--e6); display: grid; gap: var(--e4); }
 dialog .acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--e2); margin-top: var(--e2); }
 .avisos { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 50; display: grid; gap: var(--e2); width: max-content; max-width: calc(100vw - 24px); }

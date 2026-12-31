@@ -64,3 +64,13 @@ test('os de uma tecla podem ser desligados', async ({ page }) => {
   await page.reload()
   await expect(page.getByLabel('Atalhos de uma tecla só')).not.toBeChecked()
 })
+
+test('a ajuda não depende do estilo da tela do projeto', async ({ page }) => {
+  await enter(page)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.keyboard.press('?')
+  const title = await page.getByRole('heading', { name: 'Atalhos do teclado' }).boundingBox()
+  const close = await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).boundingBox()
+  expect(close!.x).toBeGreaterThan(title!.x + title!.width)
+  expect(Math.abs(close!.y + close!.height / 2 - title!.y - title!.height / 2)).toBeLessThan(3)
+})
