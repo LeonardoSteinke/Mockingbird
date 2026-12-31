@@ -9,7 +9,7 @@ import { withProjectLock } from './projectLock.js';
 import { assertRoom, bytesOf } from './projectSize.js';
 import { ownedProject, publicProject } from './projects.js';
 import { activeIndex, insertRoutes, takenRoutes } from './routeStore.js';
-import { routeIds, routesJson, sendPieces } from './routeStream.js';
+import { projectRoutesJson, sendPieces } from './routeStream.js';
 import { importInput, type RouteInput } from './schemas.js';
 
 /** Um arquivo no limite tem milhares de linhas para gravar. */
@@ -66,16 +66,16 @@ export function transferRoutes(prisma: PrismaClient) {
   router.get('/projects/:id/export', async (req, res) => {
     const project = await ownedProject(prisma, currentUser(res).id, idParam(req));
     const slug = project.name.normalize('NFD').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
-    res.attachment(`${slug || 'project'}.mockingbird.json`).type('json');
     const about = JSON.stringify({ mockingbird: 1, name: project.name, description: project.description });
-    const routes = routesJson(prisma, await routeIds(prisma, project.id), {
+    const routes = projectRoutesJson(prisma, project.id, {
       route: route => ({
         method: route.method, path: route.path, name: route.name, delay: route.delay,
         authType: route.authType, authValue: route.authValue, headers: route.headers, activeIndex: activeIndex(route),
       }),
       response: ({ name, statusCode, body }) => ({ name, statusCode, body }),
     });
-    await sendPieces(res, `${about.slice(0, -1)},"routes":[\n`, routes, '\n]}\n');
+    await sendPieces(res, `${about.slice(0, -1)},"routes":[\n`, routes, '\n]}\n',
+      `${slug || 'project'}.mockingbird.json`);
   });
 
   return router;

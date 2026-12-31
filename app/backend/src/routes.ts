@@ -10,7 +10,7 @@ import { ownedProject } from './projects.js';
 import {
   insertRoutes, ownedRoute, publicRoute, routeData, routeExists, takenRoutes, type StoredRoute,
 } from './routeStore.js';
-import { routeIds, routesJson, sendPieces, sendRoute } from './routeStream.js';
+import { projectRoutesJson, sendPieces, sendRoute } from './routeStream.js';
 import {
   activeInput, MAX_RESPONSES, newResponseInput, orderInput, responsePatch, routeInput, routePatch, type RouteInput,
 } from './schemas.js';
@@ -43,7 +43,7 @@ export function routeRoutes(prisma: PrismaClient) {
 
   router.get('/projects/:id/routes', async (req, res) => {
     const { id: projectId } = await ownedProject(prisma, currentUser(res).id, idParam(req));
-    await sendPieces(res, '[', routesJson(prisma, await routeIds(prisma, projectId)), ']');
+    await sendPieces(res, '[', projectRoutesJson(prisma, projectId), ']');
   });
 
   router.post('/projects/:id/routes', routeBody, async (req, res) => {

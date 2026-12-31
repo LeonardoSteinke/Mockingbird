@@ -190,3 +190,46 @@ test('criar rota ou importar num projeto apagado no meio é 404', async t => {
     assert.deepEqual([answer.status, answer.body.code], [404, 'NOT_FOUND'], path);
   }
 });
+
+test('rota ou projeto apagado antes da leitura é 404, nunca resposta vazia', async t => {
+  const { prisma, signUp } = await startApi(t);
+  const as = await signUp();
+  const { findMany } = prisma.endpoint;
+  const { findMany: findResponses } = prisma.response;
+  const isMissing = async (what: string, method: string, path: string, body?: unknown) => {
+    const answer = await as(method, path, body);
+    prisma.endpoint.findMany = findMany;
+    prisma.response.findMany = findResponses;
+    assert.deepEqual([answer.status, answer.body?.code], [404, 'NOT_FOUND'], what);
+    assert.equal(answer.headers.get('content-disposition'), null);
+  };
+
+  for (const moment of ['antes da rota', 'antes dos corpos']) {
+    const project = await newProject(as);
+    const route = await newRoute(as, project.id, { path: '/a' });
+    const remove = () => prisma.endpoint.deleteMany({ where: { id: route.id } });
+    if (moment === 'antes da rota') prisma.endpoint.findMany = (async (args: any) => { await remove(); return findMany(args); }) as any;
+    else prisma.response.findMany = (async (args: any) => { await remove(); return findResponses(args); }) as any;
+    await isMissing(moment, 'PATCH', `/routes/${route.id}`, { delay: 1 });
+  }
+  for (const path of ['routes', 'export']) {
+    const project = await newProject(as);
+    await newRoute(as, project.id, { path: '/a' });
+    prisma.endpoint.findMany = (async (args: any) => {
+      await prisma.project.deleteMany({ where: { id: project.id } });
+      return findMany(args);
+    }) as any;
+    await isMissing(path, 'GET', `/projects/${project.id}/${path}`);
+  }
+});
+
+test('erro do banco antes do primeiro byte é 500 em JSON, não conexão cortada', async t => {
+  const { prisma, signUp } = await startApi(t);
+  const as = await signUp();
+  const project = await newProject(as);
+  await newRoute(as, project.id, { path: '/a' });
+  t.mock.method(console, 'error', () => {});
+  prisma.response.findMany = (async () => { throw new Error('banco'); }) as any;
+  const { status, body } = await as('GET', `/projects/${project.id}/routes`);
+  assert.deepEqual([status, body.code], [500, 'INTERNAL']);
+});
