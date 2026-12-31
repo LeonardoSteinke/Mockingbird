@@ -2,9 +2,9 @@ import type { Endpoint, PrismaClient } from '@prisma/client';
 import { Router, type Request, type Response } from 'express';
 import { loggedHeaders, loggedText, readableBody } from './callCapture.js';
 import type { CallRecorder } from './callRecorder.js';
+import { readMockHeaders, utf8ContentType } from './mockHeaders.js';
 import { matchRoute } from './paths.js';
 import { MAX_BODY_BYTES } from './schemas.js';
-import { isBlockedMockHeader } from './security.js';
 
 /** Lê até 1 MB, de qualquer tipo e sem interpretar. Rejeita só se quem chamou desistir. */
 function readBody(req: Request): Promise<{ body: Buffer; tooLarge: boolean }> {
@@ -47,24 +47,60 @@ const wait = (ms: number, res: Response) => new Promise<void>(resolve => {
   res.once('close', () => { clearTimeout(timer); resolve(); });
 });
 
+function protect(req: Request, res: Response) {
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS',
+    'Access-Control-Allow-Headers': req.header('Access-Control-Request-Headers') || '*',
+    // O mock divide o domínio com o site, onde fica a sessão: um text/html
+    // configurado viraria XSS. O sandbox isola a resposta numa origem opaca.
+    'Content-Security-Policy': "sandbox; default-src 'none'",
+    'X-Content-Type-Options': 'nosniff',
+  });
+}
+
+/** Resposta do próprio servidor: só com as proteções, sem nada da rota. Nunca lança. */
+function sendError(req: Request, res: Response, status: number, body: object) {
+  if (res.headersSent) return;
+  try {
+    for (const name of res.getHeaderNames()) res.removeHeader(name);
+    protect(req, res);
+    sendBody(res.status(status), JSON.stringify(body));
+  } catch (error) {
+    console.error('Could not answer', error);
+    res.destroy();
+  }
+}
+
+/** Sem `res.send`, que troca o corpo e o código por conta própria (ETag, 304, 205). */
+function sendBody(res: Response, body: string) {
+  const bytes = Buffer.from(body);
+  if (!res.hasHeader('Content-Type')) res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Length', bytes.length);
+  res.end(bytes);
+}
+
+/** `/token/caminho`: o caminho segue cru; token ilegível é vazio, que não existe. */
+function splitToken(path: string): { token: string; path: string } {
+  const end = path.indexOf('/', 1);
+  const token = path.slice(1, end === -1 ? undefined : end);
+  try {
+    return { token: decodeURIComponent(token), path: end === -1 ? '/' : path.slice(end) };
+  } catch {
+    return { token: '', path: '/' };
+  }
+}
+
 export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
   const router = Router();
 
-  router.use('/:token', async (req, res) => {
-    res.set({
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS',
-      'Access-Control-Allow-Headers': req.header('Access-Control-Request-Headers') || '*',
-      // O mock divide o domínio com o site, onde fica a sessão: um text/html
-      // configurado viraria XSS. O sandbox isola a resposta numa origem opaca.
-      'Content-Security-Policy': "sandbox; default-src 'none'",
-      'X-Content-Type-Options': 'nosniff',
-    });
+  router.use(async (req, res) => {
+    protect(req, res);
     if (req.method === 'OPTIONS' && req.header('Access-Control-Request-Method')) return void res.sendStatus(204);
 
     const createdAt = new Date();
     const started = performance.now();
-    const token = String(req.params.token);
+    const { token, path } = splitToken(req.path);
     const project = token.includes('\0') ? null : await prisma.project.findUnique({
       where: { token },
       select: {
@@ -76,7 +112,7 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
         },
       },
     });
-    if (!project) return void res.status(401).json({ error: 'Invalid project token' });
+    if (!project) return sendError(req, res, 401, { error: 'Invalid project token' });
 
     let request: Awaited<ReturnType<typeof readBody>>;
     try {
@@ -93,7 +129,7 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
         const received = loggedText(body);
         const answered = loggedText(sent);
         recorder.record({
-          projectId: project.id, endpointId, method: req.method, path: req.path,
+          projectId: project.id, endpointId, method: req.method, path,
           query: req.url.split('?').slice(1).join('?'),
           requestHeaders: loggedHeaders(req.headers),
           requestBody: received.text, requestTruncated: received.truncated || request.tooLarge,
@@ -104,7 +140,7 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
     };
     const fail = (status: number, error: string, code?: string) => {
       const body = { error, ...(code && { code }) };
-      if (!res.headersSent) res.status(status).json(body);
+      sendError(req, res, status, body);
       log(status, req.method === 'HEAD' ? '' : JSON.stringify(body));
     };
 
@@ -112,8 +148,8 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
       if (request.tooLarge) return fail(413, 'Request body is too large', 'TOO_LARGE');
 
       const own = project.endpoints.filter(route => route.method === req.method);
-      const match = matchRoute(own, req.path)
-        ?? (req.method === 'HEAD' ? matchRoute(project.endpoints, req.path) : undefined);
+      const match = matchRoute(own, path)
+        ?? (req.method === 'HEAD' ? matchRoute(project.endpoints, path) : undefined);
       const route = match && await prisma.endpoint.findUnique({ where: { id: match.id } });
       const response = route && (
         await prisma.response.findFirst({ where: { endpointId: route.id, id: route.activeResponseId ?? 0 } })
@@ -125,14 +161,8 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
       if (denied) return fail(401, denied);
       if (route.delay > 0) await wait(route.delay, res);
 
-      try {
-        for (const [name, value] of Object.entries(JSON.parse(route.headers || '{}'))) {
-          // Rotas salvas antes do bloqueio ainda podem ter esses nomes
-          if (!isBlockedMockHeader(name)) res.set(name, String(value));
-        }
-      } catch {
-        // Cabeçalho antigo inválido: responde sem ele, em vez de inventar um 500
-      }
+      for (const [name, value] of Object.entries(readMockHeaders(route.headers)))
+        res.setHeader(name, name.toLowerCase() === 'content-type' ? utf8ContentType(value)! : value);
 
       res.status(response.statusCode);
       const bodiless = response.statusCode === 204 || response.statusCode === 304;
@@ -140,8 +170,7 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
         res.end();
       } else {
         // O corpo sai como foi escrito: conferir ou arrumar o JSON é papel do editor
-        if (!res.get('Content-Type')) res.type('json');
-        res.send(response.responseBody);
+        sendBody(res, response.responseBody);
       }
       log(response.statusCode, bodiless || req.method === 'HEAD' ? '' : response.responseBody);
     } catch (error) {

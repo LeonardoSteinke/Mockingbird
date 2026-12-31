@@ -1,6 +1,5 @@
-import { validateHeaderName, validateHeaderValue } from 'node:http';
 import { z } from 'zod';
-import { isBlockedMockHeader } from './security.js';
+import { headerProblem } from './mockHeaders.js';
 
 export const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] as const;
 export const MAX_BODY_BYTES = 1024 * 1024;
@@ -55,16 +54,8 @@ const atMost = (max: number, what: string) => z.custom<unknown>(
 
 const headers = atMost(100, 'headers').pipe(z.record(z.string(), z.string().max(8192)).superRefine((value, ctx) => {
   for (const [name, content] of Object.entries(value)) {
-    if (isBlockedMockHeader(name)) {
-      ctx.addIssue({ code: 'custom', message: `Header not allowed in mocks: ${name}` });
-      continue;
-    }
-    try {
-      validateHeaderName(name);
-      validateHeaderValue(name, content);
-    } catch {
-      ctx.addIssue({ code: 'custom', message: `Invalid header: ${name}` });
-    }
+    const message = headerProblem(name, content);
+    if (message) ctx.addIssue({ code: 'custom', message });
   }
 }));
 

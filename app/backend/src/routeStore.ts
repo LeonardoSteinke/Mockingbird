@@ -1,8 +1,8 @@
 import type { Endpoint, Prisma, PrismaClient, Response } from '@prisma/client';
 import { ApiError, notFound } from './errors.js';
+import { readMockHeaders } from './mockHeaders.js';
 import { pathShape } from './paths.js';
 import type { RouteInput } from './schemas.js';
-import { isBlockedMockHeader } from './security.js';
 
 export type StoredRoute = Endpoint & { responses: Response[] };
 
@@ -11,16 +11,6 @@ export const withResponses = {
 } satisfies Prisma.EndpointInclude;
 
 const AUTH_TYPES = ['bearer', 'basic'];
-
-/** Rotas antigas podem ter valor que não é texto ou cabeçalho hoje proibido, que o mock nunca envia. */
-function readHeaders(json: string | null): Record<string, string> {
-  try {
-    const entries = Object.entries(JSON.parse(json || '{}') ?? {});
-    return Object.fromEntries(entries.filter(([name]) => !isBlockedMockHeader(name)).map(([k, v]) => [k, String(v)]));
-  } catch {
-    return {};
-  }
-}
 
 export function publicRoute(route: StoredRoute) {
   const active = route.responses.find(response => response.id === route.activeResponseId) ?? route.responses[0];
@@ -33,7 +23,7 @@ export function publicRoute(route: StoredRoute) {
     delay: route.delay,
     authType: AUTH_TYPES.includes(route.authType ?? '') ? route.authType! : 'none',
     authValue: route.authValue ?? '',
-    headers: readHeaders(route.headers),
+    headers: readMockHeaders(route.headers),
     order: route.order,
     activeResponseId: active?.id ?? 0,
     responses: route.responses.map(({ id, name, statusCode, responseBody, order }) =>
