@@ -5,6 +5,8 @@ import { Compartment, EditorState, RangeSet, StateEffect, StateField, type Exten
 import { EditorView, GutterMarker, drawSelection, gutterLineClass, highlightSpecialChars, keymap, lineNumbers } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from 'react'
+import { visibleBottom } from '../lib/keyboard'
+import { currentLayout } from '../lib/layout'
 
 export type EditorHandle = { focus: () => void; goTo: (position: number) => void }
 export type EditorProps = {
@@ -42,6 +44,29 @@ const errorLines = StateField.define<{ line: number | null; marks: RangeSet<Gutt
 /** O editor usa \n por dentro; corpo escrito com \r\n tem de sair com \r\n. */
 const separatorOf = (text: string) => (text.includes('\r\n') && !/(^|[^\r])\n/.test(text) ? '\r\n' : '\n')
 
+const GAP = 8
+
+/**
+ * No celular quem rola é a página, com o rodapé preso por cima do corpo e o
+ * teclado por cima dos dois: a linha do cursor para antes deles. O editor só
+ * conta com o próprio retângulo, por isso a conta é feita aqui.
+ */
+function keepAboveFooter(view: EditorView) {
+  if (currentLayout() !== 'celular') return
+  view.requestMeasure({
+    key: 'keepAboveFooter',
+    read() {
+      const line = view.coordsAtPos(view.state.selection.main.head)
+      if (!line) return 0
+      const footer = document.querySelector<HTMLElement>('.rodape-corpo')
+      const top = (visualViewport?.offsetTop ?? 0) + GAP
+      const bottom = visibleBottom() - (footer?.offsetHeight ?? 0) - GAP
+      return line.bottom > bottom ? line.bottom - bottom : Math.min(line.top - top, 0)
+    },
+    write(distance) { if (distance) scrollBy(0, distance) },
+  })
+}
+
 export default function CodeEditor({ value, label, describedBy, errorLine, plain, onChange, onEscape, ref }: EditorProps) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView>(null)
@@ -65,6 +90,7 @@ export default function CodeEditor({ value, label, describedBy, errorLine, plain
       aria.current.of(ariaFor()),
       // Tab não entra aqui de propósito: com ele preso, o teclado não sairia do editor
       keymap.of([{ key: 'Escape', run: () => { escaped(); return true } }, ...defaultKeymap, ...historyKeymap]),
+      EditorView.scrollHandler.of(view => { keepAboveFooter(view); return false }),
       EditorView.updateListener.of(update => {
         if (!update.docChanged) return
         known.current = update.state.sliceDoc()
@@ -76,7 +102,19 @@ export default function CodeEditor({ value, label, describedBy, errorLine, plain
   useEffect(() => {
     const editor = new EditorView({ state: start(known.current), parent: host.current! })
     view.current = editor
-    return () => { view.current = null; editor.destroy() }
+    // O teclado abriu ou o rodapé cresceu com o texto pendente: o cursor pode ter ficado embaixo
+    const reveal = () => { if (editor.hasFocus) keepAboveFooter(editor) }
+    const footer = new ResizeObserver(reveal)
+    for (const element of document.querySelectorAll('.rodape-corpo')) footer.observe(element)
+    addEventListener('resize', reveal)
+    visualViewport?.addEventListener('resize', reveal)
+    return () => {
+      footer.disconnect()
+      removeEventListener('resize', reveal)
+      visualViewport?.removeEventListener('resize', reveal)
+      view.current = null
+      editor.destroy()
+    }
   }, [])
 
   // Formatar, descartar, desfazer ou dado novo do servidor
