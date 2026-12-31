@@ -38,7 +38,7 @@ test('guarda a chamada sem segredos e sem IP', async t => {
   const [call] = (await calls(1)).calls;
   assert.deepEqual({ ...call, id: 0, durationMs: 0, createdAt: '', requestHeaders: {} }, {
     id: 0, routeId: route.id, method: 'POST', path: '/a/1', query: 'b=2&c=3', requestHeaders: {}, requestBody: 'olá\ufffd',
-    requestTruncated: false, statusCode: 201, responseBody: '{"ok":1}', responseTruncated: false, durationMs: 0, createdAt: '',
+    requestTruncated: false, statusCode: 201, responseBody: '{ "ok": 1 }', responseTruncated: false, durationMs: 0, createdAt: '',
   });
   assert.equal(call.requestHeaders.authorization, '•••');
   assert.equal(call.requestHeaders['x-livre'], 'sim');

@@ -125,26 +125,13 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
       if (denied) return fail(401, denied);
       if (route.delay > 0) await wait(route.delay, res);
 
-      const headers = route.headers ? JSON.parse(route.headers) as Record<string, unknown> : {};
-      const contentType = String(Object.entries(headers)
-        .find(([name]) => name.toLowerCase() === 'content-type')?.[1] || 'application/json');
-      const isJson = contentType.includes('json');
-      let body = response.responseBody;
-      if (isJson) {
-        try {
-          body = JSON.stringify(JSON.parse(body));
-        } catch {
-          return fail(500, 'Configured response is not valid JSON');
-        }
-      }
-
       try {
-        for (const [name, value] of Object.entries(headers)) {
+        for (const [name, value] of Object.entries(JSON.parse(route.headers || '{}'))) {
           // Rotas salvas antes do bloqueio ainda podem ter esses nomes
           if (!isBlockedMockHeader(name)) res.set(name, String(value));
         }
       } catch {
-        // Cabeçalho antigo inválido: responde sem ele
+        // Cabeçalho antigo inválido: responde sem ele, em vez de inventar um 500
       }
 
       res.status(response.statusCode);
@@ -152,10 +139,11 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
       if (bodiless || route.method === 'HEAD') {
         res.end();
       } else {
-        if (isJson && !res.get('Content-Type')) res.type('json');
-        res.send(body);
+        // O corpo sai como foi escrito: conferir ou arrumar o JSON é papel do editor
+        if (!res.get('Content-Type')) res.type('json');
+        res.send(response.responseBody);
       }
-      log(response.statusCode, bodiless || req.method === 'HEAD' ? '' : body);
+      log(response.statusCode, bodiless || req.method === 'HEAD' ? '' : response.responseBody);
     } catch (error) {
       console.error('Mock failed', error instanceof Error ? error.message : error);
       fail(500, 'Mock failed');

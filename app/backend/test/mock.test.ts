@@ -18,7 +18,7 @@ test('responde a resposta ativa e troca na hora', async t => {
     path: '/users/:id', responses: [{ statusCode: 200, body: '{ "a": 1 }' }, { statusCode: 200, body: '{"a":2}' }],
   });
   const first = await mock('/users/7?x=1');
-  assert.deepEqual([first.status, await first.text()], [200, '{"a":1}']);
+  assert.deepEqual([first.status, await first.text()], [200, '{ "a": 1 }']);
   assert.equal(first.headers.get('content-type'), 'application/json; charset=utf-8');
   await as('PUT', `/routes/${id}/active`, { responseId: responses[1].id });
   assert.equal(await (await mock('/users/7/')).text(), '{"a":2}');
@@ -105,18 +105,43 @@ test('aceita corpo de qualquer tipo até 1 MB', async t => {
   assert.deepEqual([big.status, (await big.json() as any).code], [413, 'TOO_LARGE']);
 });
 
-test('atraso, 204 e resposta que não é JSON válido', async t => {
+test('o corpo sai como foi escrito, mesmo vazio ou inválido, sempre isolado', async t => {
+  const { mock, route } = await setup(t);
+  const bodies = ['', '{', '{ "b": 1.0,\n "a": 12345678901234567890, "a": "\\u00e9" }', ' "é" '];
+  for (const [i, body] of bodies.entries()) {
+    await route({ path: `/${i}`, responses: [{ statusCode: 200, body }] });
+    const res = await mock(`/${i}`);
+    assert.deepEqual([res.status, await res.text()], [200, body]);
+    assert.equal(res.headers.get('content-type'), 'application/json; charset=utf-8');
+    assert.equal(res.headers.get('content-security-policy'), "sandbox; default-src 'none'");
+    assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  }
+  for (const [statusCode, body] of [[204, ''], [204, '{'], [304, '{}']] as const) {
+    const path = `/${statusCode}-${body.length}`;
+    await route({ path, responses: [{ statusCode, body }] });
+    const res = await mock(path);
+    assert.deepEqual([res.status, await res.text()], [statusCode, '']);
+    assert.equal(res.headers.get('content-security-policy'), "sandbox; default-src 'none'");
+  }
+});
+
+test('cabeçalhos antigos ilegíveis não viram erro', async t => {
+  const { mock, route, prisma } = await setup(t);
+  const { id } = await route({ path: '/a' });
+  for (const headers of ['nao-json', 'null', '']) {
+    await prisma.endpoint.update({ where: { id }, data: { headers } });
+    const res = await mock('/a');
+    assert.deepEqual([res.status, await res.text()], [200, '{}'], headers);
+    assert.equal(res.headers.get('content-security-policy'), "sandbox; default-src 'none'");
+  }
+});
+
+test('atraso da rota', async t => {
   const { mock, route } = await setup(t);
   await route({ path: '/lenta', delay: 200 });
-  await route({ path: '/vazio', responses: [{ statusCode: 204, body: '{}' }] });
-  await route({ path: '/ruim', responses: [{ statusCode: 200, body: '{' }] });
   const start = Date.now();
   await mock('/lenta');
   assert.equal(Date.now() - start >= 195, true);
-  const empty = await mock('/vazio');
-  assert.deepEqual([empty.status, await empty.text()], [204, '']);
-  const bad = await mock('/ruim');
-  assert.deepEqual([bad.status, await bad.json()], [500, { error: 'Configured response is not valid JSON' }]);
 });
 
 test('quem desiste no meio não derruba o servidor', async t => {
