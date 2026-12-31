@@ -6,7 +6,8 @@ RUN apt-get update -y \
 	&& rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY package*.json ./
+# --chown: num clone feito com umask 077, só o dono lê os arquivos
+COPY --chown=node:node package*.json ./
 
 FROM base AS build
 
@@ -21,9 +22,9 @@ RUN npm run build
 FROM base AS production
 
 ENV NODE_ENV=production
-RUN npm ci --omit=dev
-COPY prisma.config.ts ./
-COPY prisma ./prisma
+RUN npm ci --omit=dev && npm cache clean --force
+COPY --chown=node:node prisma.config.ts ./
+COPY --chown=node:node prisma ./prisma
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate
 COPY --from=build /app/dist ./dist
 
