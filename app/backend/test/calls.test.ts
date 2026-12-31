@@ -201,3 +201,30 @@ test('chamadas de outra conta não existem', async t => {
   const other = await signUp();
   for (const method of ['GET', 'DELETE']) assert.equal((await other(method, `/projects/${project.id}/calls`)).status, 404);
 });
+
+test('limpar as chamadas termina mesmo com chamadas chegando sem parar', async t => {
+  const { as, project, prisma, recorder } = await setup(t);
+  const { createManyAndReturn } = prisma.call;
+  prisma.call.createManyAndReturn = (async (args: any) => {
+    await new Promise(resolve => setTimeout(resolve, 20));
+    return createManyAndReturn(args);
+  }) as any;
+  let busy = true;
+  const load = (async () => {
+    while (busy) {
+      for (let i = 0; i < 20; i++) recorder.record(sample(project.id));
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+  })();
+  await new Promise(resolve => setTimeout(resolve, 100));
+  const old = await prisma.call.findFirstOrThrow();
+  const cleared = await Promise.race([
+    as('DELETE', `/projects/${project.id}/calls`).then(({ status }) => status),
+    new Promise(resolve => setTimeout(resolve, 3000, 'não terminou')),
+  ]);
+  busy = false;
+  prisma.call.createManyAndReturn = createManyAndReturn;
+  await load;
+  assert.equal(cleared, 204);
+  assert.equal(await prisma.call.findUnique({ where: { id: old.id } }), null);
+});

@@ -125,18 +125,18 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
     /** Registra sem fazer a resposta esperar. */
     const log = (statusCode: number, sent: string) => {
       const durationMs = Math.round(performance.now() - started);
-      void readableBody(request.body, req.header('Content-Encoding')).then(body => {
+      recorder.recordSoon(readableBody(request.body, req.header('Content-Encoding')).then(body => {
         const received = loggedText(body);
         const answered = loggedText(sent);
-        recorder.record({
+        return {
           projectId: project.id, endpointId, method: req.method, path,
           query: req.url.split('?').slice(1).join('?'),
           requestHeaders: loggedHeaders(req.headers),
           requestBody: received.text, requestTruncated: received.truncated || request.tooLarge,
           statusCode, responseBody: answered.text, responseTruncated: answered.truncated,
           durationMs, createdAt,
-        });
-      }).catch(error => console.error('Could not record call', error));
+        };
+      }));
     };
     const fail = (status: number, error: string, code?: string) => {
       const body = { error, ...(code && { code }) };

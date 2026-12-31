@@ -26,6 +26,12 @@ export class CallRecorder {
   private pendingBytes = 0;
   private dropped = 0;
   private working: Promise<void> | undefined;
+  private batch: Promise<void> = Promise.resolve();
+  /** Chamadas já postas na fila e já gravadas (ou perdidas), desde que o servidor subiu. */
+  private queued = 0;
+  private settled = 0;
+  /** Chamadas respondidas cujo corpo ainda está sendo preparado para o histórico. */
+  private readonly preparing = new Set<Promise<void>>();
   /** Quantas chamadas cada projeto tem no banco; só passa a podar além do limite. */
   private readonly counts = new Map<number, number>();
   private readonly pruning = new Map<number, NodeJS.Timeout>();
@@ -39,6 +45,14 @@ export class CallRecorder {
     this.maxPendingBytes = options.maxPendingBytes ?? 16 * 1024 * 1024;
   }
 
+  /** Como `record`, para uma chamada que ainda está sendo montada. */
+  recordSoon(call: Promise<NewCall>) {
+    const ready = call.then(call => this.record(call))
+      .catch(error => console.error('Could not record call', error))
+      .finally(() => { this.preparing.delete(ready); });
+    this.preparing.add(ready);
+  }
+
   record(call: NewCall) {
     const size = sizeOf(call);
     if (this.pendingBytes + size > this.maxPendingBytes) {
@@ -47,7 +61,8 @@ export class CallRecorder {
     }
     this.pendingBytes += size;
     this.queue.push(call);
-    this.working ??= this.drain().finally(() => { this.working = undefined; });
+    this.queued++;
+    this.working ??= this.drain();
   }
 
   /** O histórico do projeto foi apagado: reconta na próxima chamada. */
@@ -57,8 +72,12 @@ export class CallRecorder {
     this.pruning.delete(projectId);
   }
 
-  /** Espera a fila esvaziar. */
-  async flush() { while (this.working) await this.working; }
+  /** Espera gravar o que já chegou; o que chegar depois não a prolonga. */
+  async flush() {
+    await Promise.all(this.preparing);
+    const target = this.queued;
+    while (this.settled < target) await this.batch;
+  }
 
   async close() {
     await this.flush();
@@ -67,20 +86,26 @@ export class CallRecorder {
 
   private async drain() {
     while (this.queue.length > 0) {
-      const batch = this.queue.splice(0, BATCH);
-      try {
-        const saved = await this.save(batch);
-        for (const call of saved) this.hub.publish(call.projectId, publicCall(call));
-        for (const projectId of new Set(saved.map(call => call.projectId)))
-          await this.count(projectId, saved.filter(call => call.projectId === projectId).length);
-      } catch (error) {
-        console.error('Could not record calls', error instanceof Error ? error.message : error);
-      } finally {
-        for (const call of batch) this.pendingBytes -= sizeOf(call);
-      }
+      this.batch = this.saveBatch(this.queue.splice(0, BATCH));
+      await this.batch;
     }
     if (this.dropped > 0) console.warn(`${this.dropped} calls were not recorded`);
     this.dropped = 0;
+    this.working = undefined;
+  }
+
+  private async saveBatch(batch: NewCall[]) {
+    try {
+      const saved = await this.save(batch);
+      for (const call of saved) this.hub.publish(call.projectId, publicCall(call));
+      for (const projectId of new Set(saved.map(call => call.projectId)))
+        await this.count(projectId, saved.filter(call => call.projectId === projectId).length);
+    } catch (error) {
+      console.error('Could not record calls', error instanceof Error ? error.message : error);
+    } finally {
+      for (const call of batch) this.pendingBytes -= sizeOf(call);
+      this.settled += batch.length;
+    }
   }
 
   private async save(batch: NewCall[]): Promise<Call[]> {
