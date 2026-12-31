@@ -59,6 +59,7 @@ server {
     ssl_certificate     /caminho/cert.pem;
     ssl_certificate_key /caminho/key.pem;
 
+    client_max_body_size 12m;                          # importação de arquivos
     proxy_http_version 1.1;
     proxy_set_header Host              $host;
     proxy_set_header X-Real-IP         $remote_addr;
@@ -67,7 +68,7 @@ server {
 
     location /api/ {
         proxy_pass http://mockingbird-backend:3000/;   # a barra final tira o /api
-        proxy_buffering off;                           # console ao vivo
+        proxy_buffering off;                           # chamadas ao vivo
         proxy_read_timeout 1h;
     }
 
@@ -102,12 +103,37 @@ carregado na tela de login para verificação do site, mas nenhum espaço de an�
 
 ## Atualizar
 
-Faça o backup antes e depois rode:
+Faça o [backup](#backup-e-restauração) antes e depois rode:
 
 ```bash
 git pull
 docker compose up -d --build
 ```
+
+O banco se atualiza sozinho na subida. Se ela for interrompida no meio, nada fica pela metade: suba de novo.
+
+### Da versão antiga para a nova tela
+
+A versão com o olho amarelo muda o banco, e **não há volta sem o backup**. Contas, senhas, projetos e endereços dos mocks continuam valendo. O que você vai notar:
+
+- Todos entram de novo uma vez.
+- Se você usa proxy próprio, acrescente `client_max_body_size 12m`, como no exemplo acima.
+- `/pedidos` e `/pedidos/` passam a ser a mesma rota, e um trecho como `:id` no caminho aceita qualquer valor.
+- A resposta sai exatamente como foi escrita. Antes, JSON inválido virava erro 500.
+- Quem chamava a API do Mockingbird por script precisa rever os endereços: eles mudaram.
+
+Para voltar atrás, suba primeiro a versão antiga e só depois restaure o backup. Na ordem contrária, a versão nova converte o banco de novo.
+
+```bash
+git checkout f2a352e
+docker compose up -d --build
+docker compose stop backend
+docker compose exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+docker compose exec -T postgres sh -c 'psql -q -U "$POSTGRES_USER" "$POSTGRES_DB"' < mockingbird.sql
+docker compose start backend
+```
+
+O que foi criado depois do backup se perde.
 
 ## Backup e restauração
 
@@ -128,13 +154,27 @@ docker compose start backend
 
 O segundo comando apaga o banco atual. Já `docker compose down -v` apaga tudo: não use o `-v` se quiser manter os dados.
 
+## Trocar a senha pelo servidor
+
+Para quem esqueceu a senha e tem acesso ao servidor. Troque `SEU_USUARIO`:
+
+```bash
+read -rsp 'Senha nova (10 a 128 caracteres): ' s; echo
+h=$(printf %s "$s" | docker compose exec -T backend node -e "process.stdin.once('data', d => console.log(require('bcrypt').hashSync(String(d), 10)))")
+echo "UPDATE \"User\" SET password = '$h' WHERE login = 'SEU_USUARIO';" | docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
+```
+
+`UPDATE 1` quer dizer que deu certo; `UPDATE 0`, que o usuário não existe.
+
 ## Problemas comuns
 
 | O que aparece | O que fazer |
 |---|---|
 | `port is already allocated` | Mude `PORTA` no `.env` e suba de novo. |
-| `CORS: origin not allowed` | `ORIGEM` (ou `ALLOWED_ORIGINS`) não é o endereço aberto no navegador. |
+| `Origin not allowed` | `ORIGEM` (ou `ALLOWED_ORIGINS`) não é o endereço aberto no navegador. |
 | `Registration is closed` | Ponha `ALLOW_REGISTRATION=true` e rode `docker compose up -d`. |
+| `Request Entity Too Large` ou falha ao importar arquivo grande | Falta `client_max_body_size 12m` no seu proxy. |
+| Esqueci a senha | Veja [trocar a senha pelo servidor](#trocar-a-senha-pelo-servidor). |
 | `network ... not found` | Você está no modo com proxy: confira `PROXY_NETWORK`. |
 | Outra coisa | Veja `docker compose logs -f`. |
 
