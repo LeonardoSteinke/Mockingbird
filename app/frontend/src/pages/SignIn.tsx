@@ -1,0 +1,110 @@
+import { useQuery } from '@tanstack/react-query'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
+import { Link } from 'wouter'
+import { Field, PasswordField } from '../components/fields'
+import { Heading } from '../components/Heading'
+import { Brand } from '../components/Icon'
+import { Eye, Json, PathText, Status } from '../components/marks'
+import { useTexts } from '../i18n'
+import { api } from '../lib/api'
+import { codeOf, fieldText } from '../lib/errors'
+import { useFormErrors } from '../lib/forms'
+import { usePageTitle } from '../lib/page'
+import { expired, session } from '../lib/session'
+import { useStore } from '../lib/store'
+
+const AdSense = import.meta.env.VITE_ADSENSE_CLIENT ? lazy(() => import('../components/AdSense')) : null
+
+export function SignIn({ create = false }: { create?: boolean }) {
+  const t = useTexts()
+  const title = create ? t.sign.create : t.sign.in
+  usePageTitle(title)
+  const config = useQuery({ queryKey: ['config'], queryFn: ({ signal }) => api.config(signal), staleTime: 60_000 })
+  const closed = config.data?.registrationOpen === false
+  const sessionEnded = useStore(expired)
+  return (
+    <div className="entrada">
+      <main>
+        <div className="dentro">
+          <Brand />
+          <Heading>{title}</Heading>
+          {create && closed
+            ? <p role="alert">{t.errors.REGISTRATION_CLOSED}</p>
+            : <SignForm key={String(create)} create={create} notice={sessionEnded ? t.errors.UNAUTHORIZED : null} />}
+          {create
+            ? <p className="suave">{t.sign.haveAccount} <Link href="/login">{t.sign.in}</Link></p>
+            : config.data?.registrationOpen && <p className="suave">{t.sign.firstTime} <Link href="/register">{t.sign.create}</Link></p>}
+        </div>
+        {AdSense && <Suspense><AdSense /></Suspense>}
+      </main>
+      <Demo />
+    </div>
+  )
+}
+
+type FormField = 'name' | 'login' | 'password' | 'general'
+
+function SignForm({ create, notice }: { create: boolean; notice: string | null }) {
+  const t = useTexts()
+  const { form, errors, fail, clear } = useFormErrors<FormField>()
+  const [busy, setBusy] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    const data = new FormData(event.currentTarget)
+    const [name, login, password] = ['name', 'login', 'password'].map(key => String(data.get(key) ?? '')) as [string, string, string]
+    const found: typeof errors = {}
+    if (create && !name.trim()) found.name = t.invalid.userName
+    if (!login.trim()) found.login = t.invalid.login
+    if (!password) found.password = t.invalid.password
+    else if (create && password.length < 10) found.password = t.invalid.passwordShort
+    else if (create && password.length > 128) found.password = t.invalid.passwordLong
+    if (Object.keys(found).length) return fail(found)
+    clear()
+    setBusy(true)
+    try {
+      session.start(await (create ? api.register({ login: login.trim(), name: name.trim(), password }) : api.login({ login: login.trim(), password })))
+    } catch (error) {
+      setBusy(false)
+      if (codeOf(error) === 'LOGIN_TAKEN') return fail({ login: t.errors.LOGIN_TAKEN })
+      fail({ general: fieldText(t, error, { name: 'userName', login: 'login', password: 'passwordShort' }) }, codeOf(error) === 'INVALID_CREDENTIALS' ? 'password' : 'login')
+    }
+  }
+
+  const general = errors.general ?? notice
+  return (
+    <form ref={form} onSubmit={submit} noValidate>
+      {general && <p className="erro-texto" role="alert">{general}</p>}
+      {create && <Field id="name" name="name" label={t.sign.name} autoComplete="name" maxLength={100} error={errors.name} />}
+      <Field id="login" name="login" label={t.sign.login} autoComplete="username" autoCapitalize="off" spellCheck={false} maxLength={create ? 100 : undefined} error={errors.login} />
+      <PasswordField id="password" name="password" label={t.sign.password} autoComplete={create ? 'new-password' : 'current-password'} hint={create ? t.sign.passwordHint : undefined} error={errors.password} />
+      <button className="b cheio" aria-disabled={busy}>{create ? t.sign.create : t.sign.in}</button>
+    </form>
+  )
+}
+
+/** O produto em miniatura: tocar troca a resposta. Some no celular. */
+function Demo() {
+  const t = useTexts()
+  const [live, setLive] = useState(0)
+  return (
+    <aside aria-label={t.sign.demoLabel}>
+      <div>
+        <p className="max-w-[42ch] text-18">{t.sign.demoText}</p>
+        <p className="cam"><span className="met">GET</span> <PathText path={t.sign.demoPath} /></p>
+        <ul>
+          {t.sign.demo.map(({ statusCode, name }, i) => (
+            <li key={statusCode} className={`resposta ${i === live ? 'viva' : ''}`}>
+              <button type="button" className="troca" aria-pressed={i === live} onClick={() => setLive(i)}>
+                <Eye open={i === live} /><Status code={statusCode} /><span className="nm">{name}</span>
+                {i === live && <span className="diz">{t.responses.live}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <pre className="saida"><Json text={JSON.stringify(t.sign.demo[live]!.body, null, 2)} /></pre>
+      </div>
+    </aside>
+  )
+}
