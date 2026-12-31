@@ -21,7 +21,7 @@ const server = app.listen(port, process.env.HOST ?? '', error => {
 async function shutdown() {
   setTimeout(() => process.exit(1), 10_000).unref();
   const closed = new Promise(resolve => server.close(resolve));
-  close();
+  await close();
   server.closeIdleConnections();
   await closed;
   await prisma.$disconnect();

@@ -99,3 +99,9 @@ export type RouteInput = z.output<typeof routeInput>;
 const id = z.number().int().positive();
 export const orderInput = z.object({ ids: z.array(id).max(10_000) });
 export const activeInput = z.object({ responseId: id });
+
+export const callsQuery = z.object({
+  limit: z.coerce.number().int().min(1).default(100).transform(limit => Math.min(limit, 100)),
+  before: z.coerce.number().int().positive().max(2_147_483_647).optional(),
+  routeId: z.coerce.number().int().positive().max(2_147_483_647).optional(),
+});

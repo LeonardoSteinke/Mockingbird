@@ -3,6 +3,9 @@ import cors from 'cors';
 import express from 'express';
 import { accountRoutes, publicAccountRoutes } from './accounts.js';
 import { authenticate } from './auth.js';
+import { CallHub } from './callHub.js';
+import { CallRecorder } from './callRecorder.js';
+import { callRoutes } from './calls.js';
 import type { Config } from './config.js';
 import { ApiError, errorHandler, notFound } from './errors.js';
 import { mockRouter } from './mock.js';
@@ -19,9 +22,11 @@ export function createApp(prisma: PrismaClient, config: Config) {
     login: new RateLimiter(10, 15 * 60 * 1000),
     register: new RateLimiter(5, 60 * 60 * 1000),
   };
+  const hub = new CallHub();
+  const recorder = new CallRecorder(prisma, hub);
 
   // Antes da conferência de origem: o mock atende qualquer site
-  app.use('/mock', mockRouter(prisma));
+  app.use('/mock', mockRouter(prisma, recorder));
 
   app.use((_req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
   const isAllowed = (origin: string | undefined) => !origin || config.allowedOrigins.includes(origin);
@@ -45,14 +50,20 @@ export function createApp(prisma: PrismaClient, config: Config) {
   // Daqui para baixo, tudo exige sessão
   app.use(authenticate(prisma, config.jwtSecret));
   app.use(accountRoutes(prisma, config));
-  app.use(projectRoutes(prisma));
+  app.use(projectRoutes(prisma, projectId => {
+    hub.closeProject(projectId);
+    recorder.forget(projectId);
+  }));
   app.use(routeRoutes(prisma));
+  app.use(callRoutes(prisma, hub, recorder));
   app.use(() => { throw notFound(); });
   app.use(errorHandler);
 
-  const close = () => {
+  const close = async () => {
+    hub.close();
     limits.login.close();
     limits.register.close();
+    await recorder.close();
   };
-  return { app, close };
+  return { app, hub, recorder, close };
 }

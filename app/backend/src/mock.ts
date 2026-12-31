@@ -1,5 +1,7 @@
 import type { Endpoint, PrismaClient } from '@prisma/client';
 import { Router, type Request, type Response } from 'express';
+import { loggedHeaders, loggedText, readableBody } from './callCapture.js';
+import type { CallRecorder } from './callRecorder.js';
 import { matchRoute } from './paths.js';
 import { MAX_BODY_BYTES } from './schemas.js';
 import { isBlockedMockHeader } from './security.js';
@@ -45,7 +47,7 @@ const wait = (ms: number, res: Response) => new Promise<void>(resolve => {
   res.once('close', () => { clearTimeout(timer); resolve(); });
 });
 
-export function mockRouter(prisma: PrismaClient) {
+export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
   const router = Router();
 
   router.use('/:token', async (req, res) => {
@@ -60,6 +62,8 @@ export function mockRouter(prisma: PrismaClient) {
     });
     if (req.method === 'OPTIONS' && req.header('Access-Control-Request-Method')) return void res.sendStatus(204);
 
+    const createdAt = new Date();
+    const started = performance.now();
     const token = String(req.params.token);
     const project = token.includes('\0') ? null : await prisma.project.findUnique({
       where: { token },
@@ -81,9 +85,27 @@ export function mockRouter(prisma: PrismaClient) {
       return;
     }
 
+    let endpointId: number | null = null;
+    /** Registra sem fazer a resposta esperar. */
+    const log = (statusCode: number, sent: string) => {
+      const durationMs = Math.round(performance.now() - started);
+      void readableBody(request.body, req.header('Content-Encoding')).then(body => {
+        const received = loggedText(body);
+        const answered = loggedText(sent);
+        recorder.record({
+          projectId: project.id, endpointId, method: req.method, path: req.path,
+          query: req.url.split('?').slice(1).join('?'),
+          requestHeaders: loggedHeaders(req.headers),
+          requestBody: received.text, requestTruncated: received.truncated || request.tooLarge,
+          statusCode, responseBody: answered.text, responseTruncated: answered.truncated,
+          durationMs, createdAt,
+        });
+      }).catch(error => console.error('Could not record call', error));
+    };
     const fail = (status: number, error: string, code?: string) => {
       const body = { error, ...(code && { code }) };
       if (!res.headersSent) res.status(status).json(body);
+      log(status, req.method === 'HEAD' ? '' : JSON.stringify(body));
     };
 
     try {
@@ -97,6 +119,7 @@ export function mockRouter(prisma: PrismaClient) {
         await prisma.response.findFirst({ where: { endpointId: route.id, id: route.activeResponseId ?? 0 } })
         ?? await prisma.response.findFirst({ where: { endpointId: route.id }, orderBy: [{ order: 'asc' }, { id: 'asc' }] }));
       if (!route || !response) return fail(404, 'Endpoint not found');
+      endpointId = route.id;
 
       const denied = authError(route, req.header('Authorization'));
       if (denied) return fail(401, denied);
@@ -132,6 +155,7 @@ export function mockRouter(prisma: PrismaClient) {
         if (isJson && !res.get('Content-Type')) res.type('json');
         res.send(body);
       }
+      log(response.statusCode, bodiless || req.method === 'HEAD' ? '' : body);
     } catch (error) {
       console.error('Mock failed', error instanceof Error ? error.message : error);
       fail(500, 'Mock failed');

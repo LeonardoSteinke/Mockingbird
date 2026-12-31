@@ -20,7 +20,7 @@ export async function startApi(t: TestContext, config: Partial<Config> = {}) {
   await new Promise(resolve => server.once('listening', resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   t.after(async () => {
-    api.close();
+    await api.close();
     server.closeAllConnections();
     await new Promise(resolve => server.close(resolve));
     await prisma.$disconnect();

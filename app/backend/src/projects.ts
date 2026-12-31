@@ -18,7 +18,7 @@ export async function ownedProject(prisma: PrismaClient, userId: number, id: num
   return project;
 }
 
-export function projectRoutes(prisma: PrismaClient) {
+export function projectRoutes(prisma: PrismaClient, onDelete: (projectId: number) => void) {
   const router = Router();
 
   router.get('/projects', async (_req, res) => {
@@ -64,6 +64,7 @@ export function projectRoutes(prisma: PrismaClient) {
   router.delete('/projects/:id', async (req, res) => {
     const { id } = await ownedProject(prisma, currentUser(res).id, idParam(req));
     await prisma.project.delete({ where: { id } });
+    onDelete(id);
     res.status(204).end();
   });
 
