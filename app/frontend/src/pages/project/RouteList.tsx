@@ -1,9 +1,10 @@
 import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'wouter'
 import { Icon } from '../../components/Icon'
-import { PathText, Status } from '../../components/marks'
+import { Eye, PathText, Status } from '../../components/marks'
 import { NewRoute } from '../../dialogs/NewRoute'
 import { useTexts } from '../../i18n'
+import { singing } from '../../lib/calls'
 import type { Route } from '../../lib/contract'
 import { openDialog } from '../../lib/dialogs'
 import { dirtyIn, drafts } from '../../lib/drafts'
@@ -87,6 +88,7 @@ const RouteItem = memo(function RouteItem({ route, open, movable, target, onMove
   const t = useTexts()
   const all = useStore(drafts)
   const dirty = dirtyIn(all, route).length > 0
+  const song = useStore(singing)[route.id]
   function onKeyDown(event: KeyboardEvent<HTMLAnchorElement>) {
     if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
     event.preventDefault()
@@ -108,7 +110,7 @@ const RouteItem = memo(function RouteItem({ route, open, movable, target, onMove
       <Link href={`/project/${route.projectId}/route/${route.id}`} aria-current={open ? 'page' : undefined} title={route.name || undefined} draggable={false} onKeyDown={onKeyDown}>
         <span className="met">{route.method}</span>
         <span className="cam"><PathText path={route.path} />{dirty && <span className="pendente">{t.responses.unsaved}</span>}</span>
-        <span className="agora"><span className="so-leitor">{t.responses.live}</span><Status code={activeOf(route).statusCode} /></span>
+        <span className="agora">{song && <Eye open small singing={song} />}<span className="so-leitor">{t.responses.live}</span><Status code={activeOf(route).statusCode} /></span>
       </Link>
     </li>
   )

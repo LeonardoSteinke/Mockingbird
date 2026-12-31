@@ -7,29 +7,33 @@ import { METHODS, type Method } from '../lib/contract'
 import { closeDialog } from '../lib/dialogs'
 import { codeOf, fieldText } from '../lib/errors'
 import { useFormErrors } from '../lib/forms'
-import { asPath } from '../lib/paths'
+import { asPath, withParams } from '../lib/paths'
 import { createRoute, openRoute } from '../lib/routes'
 import { notify } from '../lib/toast'
-import { filter, resetRoute } from '../lib/workspace'
+import { filter, openCall, resetRoute, tab } from '../lib/workspace'
 
-export function NewRoute({ projectId }: { projectId: number }) {
+/** `from`: método e caminho de uma chamada que ficou sem rota. */
+export function NewRoute({ projectId, from }: { projectId: number; from?: { method: Method; path: string } }) {
   const t = useTexts()
-  const [method, setMethod] = useState<Method>('GET')
-  const [path, setPath] = useState('/')
+  const [method, setMethod] = useState<Method>(from?.method ?? 'GET')
+  const [path, setPath] = useState(from?.path ?? '/')
   const { form, errors, fail } = useFormErrors<'path'>()
+  const general = withParams(path)
   const create = useMutation({
     mutationFn: () => createRoute(projectId, { method, path: asPath(path) }),
     onSuccess(route) {
       closeDialog({ returnFocus: false })
       resetRoute()
+      tab.set('body')
       filter.set('')
+      openCall.set(null)
       openRoute(route)
       notify(t.route.created)
     },
     onError: error => fail({ path: codeOf(error) === 'ROUTE_EXISTS' ? t.invalid.routeExists(method, asPath(path)) : fieldText(t, error, { path: 'path' }) }),
   })
   return (
-    <DialogForm form={form} title={t.route.createTitle} submit={t.route.create} busy={create.isPending} onSubmit={() => create.mutate()}>
+    <DialogForm form={form} title={from ? t.route.createFromCall : t.route.createTitle} submit={t.route.create} busy={create.isPending} onSubmit={() => create.mutate()}>
       <div className="dupla">
         <MethodField id="new-method" value={method} onChange={setMethod} />
         <Field
@@ -37,6 +41,11 @@ export function NewRoute({ projectId }: { projectId: number }) {
           maxLength={2048} value={path} onChange={event => setPath(event.target.value)}
         />
       </div>
+      {from && general !== path && (
+        <button type="button" className="b borda justify-self-start" onClick={() => { setPath(general); document.getElementById('new-path')?.focus() }}>
+          <span className="quebra">{t.route.use} <code>{general}</code></span>
+        </button>
+      )}
       <p className="suave">{t.route.startsWith[0]} <code>{'{}'}</code>{t.route.startsWith[1]}</p>
     </DialogForm>
   )

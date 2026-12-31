@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { test } from 'node:test'
 import type { Route } from '../src/lib/contract'
 import { buildRequest, emptyInput, missingParams, toCurl } from '../src/lib/mockRequest'
-import { paramsOf } from '../src/lib/paths'
+import { paramsOf, readablePath, withParams } from '../src/lib/paths'
 
 const route = (part: Partial<Route>): Route => ({
   id: 1, projectId: 1, name: '', method: 'GET', path: '/a', delay: 0, authType: 'none', authValue: '', headers: {}, order: 0, activeResponseId: 1, responses: [], updatedAt: '', ...part,
@@ -50,4 +50,14 @@ test('curl com usuário e senha, e com HEAD', () => {
   // Sem dois-pontos o -u pediria a senha no teclado
   assert.deepEqual(argumentsOf(toCurl(buildRequest(base, route({ authType: 'basic', authValue: 'ana' })))).slice(-2), ['-H', 'Authorization: Basic YW5h'])
   assert.deepEqual(argumentsOf(toCurl(buildRequest(base, route({ method: 'HEAD' })))), ['--head', `${base}/a`])
+})
+
+test('trechos que parecem identificador viram parâmetro', () => {
+  assert.equal(withParams('/a/42/b/7/c'), '/a/:id/b/:id2/c')
+  assert.equal(withParams('/:id/3f2504e0-4f89-41d3-9a0c-0305e82c3301/v2'), '/:id/:id2/v2')
+  assert.equal(withParams('/cupons/BEMVINDO10'), '/cupons/BEMVINDO10')
+})
+
+test('caminho recebido fica legível sem mudar de sentido', () => {
+  assert.equal(readablePath('/pre%C3%A7o/a%2Fb/x%20y/%zz'), '/preço/a%2Fb/x%20y/%zz')
 })

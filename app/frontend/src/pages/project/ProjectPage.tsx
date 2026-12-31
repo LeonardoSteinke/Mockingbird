@@ -1,11 +1,12 @@
-import { useEffect } from 'react'
-import { Bars, LoadError, Loading } from '../../components/feedback'
+import { useEffect, useState } from 'react'
+import { LoadError, Loading } from '../../components/feedback'
 import { CopyAddress } from '../../components/CopyAddress'
 import { Heading } from '../../components/Heading'
 import { TopBar } from '../../components/TopBar'
 import { Leave } from '../../dialogs/Leave'
 import { useTexts } from '../../i18n'
 import { mockAddress } from '../../lib/api'
+import { createProjectFeed, keepFeed } from '../../lib/calls'
 import type { Project, Route } from '../../lib/contract'
 import { openDialog } from '../../lib/dialogs'
 import { clearDraft, dirtyIn, drafts, orphans } from '../../lib/drafts'
@@ -15,11 +16,15 @@ import { usePageTitle } from '../../lib/page'
 import { navigate, setGuard } from '../../lib/router'
 import { createResponse, createRoute, openRoute, useProject, useRoutes } from '../../lib/routes'
 import { notify } from '../../lib/toast'
-import { resetRoute, resetWorkspace } from '../../lib/workspace'
+import { useStore } from '../../lib/store'
+import { onlyRoute, openCall, rail, resetRoute, resetWorkspace, seenCall } from '../../lib/workspace'
 import { useShortcuts } from './shortcuts'
 import { NotFound } from '../NotFound'
+import { CallDetail } from './CallDetail'
+import { CallList } from './Calls'
 import { FirstRoute } from './FirstRoute'
 import { OpenRoute } from './OpenRoute'
+import { Rail } from './Rail'
 import { RouteList } from './RouteList'
 import '../../styles/project.css'
 
@@ -33,7 +38,7 @@ export default function ProjectPage({ projectId, routeId }: { projectId: number;
 
   const error = project.error ?? routesError
   if (error && codeOf(error) === 'NOT_FOUND') return <NotFound text={t.errors.NOT_FOUND} />
-  if (project.data && routes) return <Workspace project={project.data} routes={routes} routeId={routeId} />
+  if (project.data && routes) return <Workspace key={projectId} project={project.data} routes={routes} routeId={routeId} />
   return (
     <div className="projeto" aria-busy={!error}>
       <ProjectBar project={project.data} heading />
@@ -46,7 +51,7 @@ export default function ProjectPage({ projectId, routeId }: { projectId: number;
         : (
           <main className="mesa">
             <div className="col"><Loading label={t.routes.loading} lines={6} /></div>
-            <div className="col papel no-cel"><Bars lines={0} /></div>
+            <div className="col papel no-cel" />
           </main>
         )}
     </div>
@@ -71,7 +76,10 @@ function Workspace({ project, routes, routeId }: { project: Project; routes: Rou
   const open = routes.find(route => route.id === routeId)
   const address = mockAddress(project.token)
   const phone = layout === 'celular'
-  usePageTitle(open?.path ?? project.name)
+  const onCalls = useStore(rail) === 'calls' && layout !== 'mesa'
+  const call = useStore(openCall)
+  const feed = useFeed(project.id, open)
+  usePageTitle(onCalls && phone ? t.calls.title : open?.path ?? project.name)
 
   const first = routes[0]?.id
   useEffect(() => {
@@ -90,21 +98,64 @@ function Workspace({ project, routes, routeId }: { project: Project; routes: Rou
         {routes.length ? <><h2>{t.routes.noneOpen}</h2><p className="suave">{t.routes.noneOpenText}</p></> : <FirstRoute projectId={project.id} address={address} />}
       </div>
     )
+  const calls = <CallList feed={feed} projectId={project.id} route={open} />
+  const detail = call && <CallDetail call={call} feed={feed} projectId={project.id} routes={routes} />
+
+  if (phone) {
+    const inside = onCalls ? call : open
+    return (
+      <div className="projeto">
+        {!inside && <ProjectBar project={project} heading />}
+        <div className="mesa">
+          <main className={`col ${!onCalls && open ? 'papel' : ''}`} id="rail-panel">{onCalls ? detail ?? calls : open ? center : list}</main>
+        </div>
+        <nav aria-label={t.routes.areas}><Rail feed={feed} onAgain={() => navigate(`/project/${project.id}`)} /></nav>
+      </div>
+    )
+  }
+  if (layout === 'tablet') {
+    return (
+      <div className="projeto">
+        <ProjectBar project={project} heading={!open && !(onCalls && call)} />
+        <div className="mesa">
+          <section className="col" aria-label={t.routes.routesAndCalls}>
+            <Rail feed={feed} />
+            <div className="col cresce" role="tabpanel" id="rail-panel" aria-labelledby={`rail-${onCalls ? 'calls' : 'routes'}`}>{onCalls ? calls : list}</div>
+          </section>
+          <main className="col papel">{onCalls && detail ? detail : center}</main>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="projeto">
-      {!(phone && open) && <ProjectBar project={project} heading={!open} />}
-      <div className="mesa">
-        {phone && !open
-          ? <main className="col">{list}</main>
-          : (
-            <>
-              {!phone && <nav className="col" aria-label={t.routes.title}>{list}</nav>}
-              <main className="col papel">{center}</main>
-            </>
-          )}
+      <ProjectBar project={project} heading={!open} />
+      <div className={`mesa ${call ? 'com-detalhe' : ''}`}>
+        <nav className="col" aria-label={t.routes.title}>{list}</nav>
+        <main className="col papel">{center}</main>
+        <section className="col" aria-label={call ? t.calls.one : t.calls.title}>{detail ?? calls}</section>
       </div>
     </div>
   )
+}
+
+function useFeed(projectId: number, open: Route | undefined) {
+  const [feed] = useState(() => createProjectFeed(projectId))
+  useEffect(() => keepFeed(feed), [feed])
+
+  const followed = useStore(onlyRoute) ? open?.id ?? null : null
+  useEffect(() => { void feed.follow(followed) }, [feed, followed])
+
+  // O que já existia ao abrir o projeto não conta como novo
+  useEffect(() => {
+    const mark = () => {
+      const { phase, calls } = feed.state.get()
+      if (phase === 'live' && seenCall.get() === null) seenCall.set(calls[0]?.id ?? 0)
+    }
+    mark()
+    return feed.state.subscribe(mark)
+  }, [feed])
+  return feed
 }
 
 /** Sair da rota com corpo pendente pergunta antes; o que sumiu em outra janela é oferecido de volta. */

@@ -12,7 +12,7 @@ import { navigate } from './router'
 import { serially } from './serial'
 import { useStore } from './store'
 import { announce, notify } from './toast'
-import { editing } from './workspace'
+import { editing, showRoutes } from './workspace'
 
 const key = (projectId: number) => ['routes', projectId]
 const cached = (projectId: number) => queryClient.getQueryData<Route[]>(key(projectId)) ?? []
@@ -162,7 +162,7 @@ export const createResponse = (route: Pick<Route, 'id' | 'projectId'>, input: Re
   return { route: saved, response: created }
 })
 
-export const openRoute = (route: Pick<Route, 'id' | 'projectId'>) => navigate(`/project/${route.projectId}/route/${route.id}`)
+export const openRoute = (route: Pick<Route, 'id' | 'projectId'>) => navigate(`/project/${route.projectId}/route/${route.id}`, { then: showRoutes })
 
 export async function duplicateRoute(route: Route) {
   try {

@@ -6,6 +6,7 @@ import { Eye, PathText, Status } from '../../components/marks'
 import { Menu } from '../../components/Menu'
 import { NewResponse } from '../../dialogs/NewResponse'
 import { useTexts } from '../../i18n'
+import { singing } from '../../lib/calls'
 import { copy } from '../../lib/clipboard'
 import type { MockResponse, Route } from '../../lib/contract'
 import { openDialog } from '../../lib/dialogs'
@@ -86,12 +87,13 @@ function editResponse(response: MockResponse) {
 function ResponseRow({ route, response, live, open }: { route: Route; response: MockResponse; live: boolean; open: boolean }) {
   const t = useTexts()
   const dirty = isDirty(useStore(drafts), response)
+  const song = useStore(singing)[route.id]
   const lang = useStore(language)
   const bytes = byteLength(response.body)
   return (
     <li className={`resposta ${live ? 'viva' : ''}`}>
       <button type="button" className="troca" aria-pressed={live} onClick={() => switchTo(route, response)}>
-        <Eye open={live} />
+        <Eye open={live} singing={live ? song : 0} />
         <Status code={response.statusCode} />
         <span className="nm">{nameOf(response)}{dirty && <span className="pendente">{t.responses.unsaved}</span>}</span>
         <span className={`diz ${live ? '' : 'tam'}`}>{live ? t.responses.live : bytes ? formatSize(bytes, lang) : t.common.noBodySize}</span>

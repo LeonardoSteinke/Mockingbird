@@ -6,7 +6,7 @@
 .col { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .papel { background: var(--peito); }
 .col-topo { display: flex; align-items: center; gap: var(--e2); padding: var(--e2) var(--e3) var(--e2) var(--e4); min-height: 52px; }
-.rolagem { overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; }
+.rolagem { overflow-anchor: none; position: relative; overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; }
 
 /* Rotas */
 .filtro { margin: 0 var(--e3) var(--e2) var(--e4); }
@@ -73,6 +73,7 @@ fieldset.bloco .campo { width: 100%; }
 .chamada .st { justify-self: start; }
 .sem-rota { display: flex; align-items: center; gap: var(--e1); padding: 0 var(--e2) var(--e1) 56px; font-size: var(--t-14); color: var(--tinta-2); }
 .sem-rota .b { padding: 0 var(--e2); color: var(--tinta); }
+.mais-chamadas { display: flex; justify-content: center; padding: 0 0 var(--e4); }
 .novas { position: sticky; top: 0; z-index: 1; display: flex; margin: 0 auto var(--e2); }
 .detalhe { padding: 0 var(--e4) var(--e6); display: grid; gap: var(--e5); align-content: start; grid-template-columns: minmax(0, 1fr); }
 .detalhe .saida { background: var(--peito); }
