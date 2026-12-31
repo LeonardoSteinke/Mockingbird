@@ -12,6 +12,7 @@ import { openDialog } from '../../lib/dialogs'
 import { drafts, isDirty } from '../../lib/drafts'
 import { byteLength, formatSize } from '../../lib/format'
 import { currentLayout } from '../../lib/layout'
+import { buildRequest, toCurl } from '../../lib/mockRequest'
 import { usePageTitle } from '../../lib/page'
 import { language } from '../../lib/preferences'
 import { activeOf, deleteRoute, duplicateRoute, editedIn, labelOfResponse, moveRoute, nameOf, switchTo } from '../../lib/routes'
@@ -19,6 +20,7 @@ import { useStore } from '../../lib/store'
 import { editing, tab, type Tab } from '../../lib/workspace'
 import { BodyPanel } from './BodyPanel'
 import { RouteSettings } from './RouteSettings'
+import { TestPanel } from './TestPanel'
 
 export function OpenRoute({ route, routes, address }: { route: Route; routes: Route[]; address: string }) {
   const t = useTexts()
@@ -38,6 +40,7 @@ export function OpenRoute({ route, routes, address }: { route: Route; routes: Ro
           label={t.route.more} icon="more"
           items={[
             { label: t.common.copyAddress, onSelect: copyAddress },
+            { label: t.route.copyCurl, onSelect: () => void copy(toCurl(buildRequest(address, route)), 'curl') },
             { label: t.route.duplicate, onSelect: () => void duplicateRoute(route) },
             { label: t.route.moveUp, keys: 'Alt ↑', onSelect: () => moveRoute(routes, route.id, at - 1) },
             { label: t.route.moveDown, keys: 'Alt ↓', onSelect: () => moveRoute(routes, route.id, at + 1) },
@@ -46,7 +49,7 @@ export function OpenRoute({ route, routes, address }: { route: Route; routes: Ro
         />
       </div>
       <Responses route={route} />
-      <Tabs route={route} />
+      <Tabs route={route} address={address} />
     </>
   )
 }
@@ -103,18 +106,18 @@ function ResponseRow({ route, response, live, open }: { route: Route; response: 
   )
 }
 
-function Tabs({ route }: { route: Route }) {
+function Tabs({ route, address }: { route: Route; address: string }) {
   const t = useTexts()
   const current = useStore(tab)
   const edited = editedIn(route, useStore(editing))
   const headers = Object.keys(route.headers).length
   const summary = [route.delay > 0 && `${route.delay} ms`, route.authType !== 'none' && route.authType, headers > 0 && t.route.headerCount(headers)].filter(Boolean).join(', ')
-  const panels: Record<Tab, [string, () => ReactNode] | null> = {
+  const panels: Record<Tab, [string, () => ReactNode]> = {
     body: [t.route.body, () => <BodyPanel route={route} response={edited} />],
-    test: null,
+    test: [t.route.test, () => <TestPanel key={route.id} route={route} address={address} />],
     settings: [t.route.settings, () => <RouteSettings key={route.id} route={route} />],
   }
-  const shown = (Object.keys(panels) as Tab[]).filter(name => panels[name])
+  const shown = Object.keys(panels) as Tab[]
 
   function onKeyDown(event: KeyboardEvent) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
@@ -128,11 +131,11 @@ function Tabs({ route }: { route: Route }) {
       <div className="abas" role="tablist" aria-label={t.route.tabs} onKeyDown={onKeyDown}>
         {shown.map(name => (
           <button key={name} type="button" className="aba" role="tab" id={`tab-${name}`} aria-controls="route-panel" aria-selected={name === current} tabIndex={name === current ? 0 : -1} onClick={() => tab.set(name)}>
-            {panels[name]![0]}{name === 'settings' && summary && <small>{summary}</small>}
+            {panels[name][0]}{name === 'settings' && summary && <small>{summary}</small>}
           </button>
         ))}
       </div>
-      <div className={`painel ${current === 'body' ? '' : 'rolagem'}`} id="route-panel" role="tabpanel" aria-labelledby={`tab-${current}`}>{panels[current]?.[1]()}</div>
+      <div className={`painel ${current === 'body' ? '' : 'rolagem'}`} id="route-panel" role="tabpanel" aria-labelledby={`tab-${current}`}>{panels[current][1]()}</div>
     </>
   )
 }

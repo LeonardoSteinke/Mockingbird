@@ -2,13 +2,18 @@ import { useEffect, useEffectEvent } from 'react'
 import type { Route } from '../../lib/contract'
 import { dialog } from '../../lib/dialogs'
 import { editedIn, saveBody } from '../../lib/routes'
-import { editing } from '../../lib/workspace'
+import { editing, tab } from '../../lib/workspace'
 
 export function useShortcuts(route: Route | undefined) {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
-    event.preventDefault()
-    if (route && !dialog.get()) void saveBody(route, editedIn(route, editing.get()))
+    if (!(event.ctrlKey || event.metaKey)) return
+    if (event.key.toLowerCase() === 's') {
+      event.preventDefault()
+      if (route && !dialog.get()) void saveBody(route, editedIn(route, editing.get()))
+    } else if (event.key === 'Enter' && tab.get() === 'test' && !dialog.get()) {
+      event.preventDefault()
+      document.querySelector<HTMLFormElement>('#test-form')?.requestSubmit()
+    }
   })
   useEffect(() => {
     const listen = (event: KeyboardEvent) => onKeyDown(event)
