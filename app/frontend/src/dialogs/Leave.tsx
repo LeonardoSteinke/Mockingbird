@@ -4,8 +4,9 @@ import { useTexts } from '../i18n'
 import type { Route } from '../lib/contract'
 import { closeDialog } from '../lib/dialogs'
 import { clearDraft, dirtyIn, drafts } from '../lib/drafts'
-import { labelOfResponse, saveBody } from '../lib/routes'
+import { labelOfResponse } from '../lib/routes'
 import { useStore } from '../lib/store'
+import { saveOrAsk } from './saveOrAsk'
 
 /** Só segue adiante quando não houver mais texto pendente nesta rota. */
 export function Leave({ route, proceed }: { route: Route; proceed: () => void }) {
@@ -18,7 +19,10 @@ export function Leave({ route, proceed }: { route: Route; proceed: () => void })
     if (busy) return
     setBusy(true)
     for (const response of dirty) {
-      if (!(await saveBody(route, response))) return closeDialog()
+      const result = await saveOrAsk(route, response)
+      // A pergunta do conflito toma o lugar desta
+      if (result === 'asked') return
+      if (result === 'failed') return closeDialog()
     }
     leave()
   }

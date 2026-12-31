@@ -1,15 +1,17 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
-import { texts } from '../i18n'
+import { texts, type Texts } from '../i18n'
 import { api } from './api'
 import type { MockResponse, Project, ResponseInput, Route, RouteInput, RoutePatch } from './contract'
-import { clearDraft, drafts, isDirty, endSaving, saving, setDraft, startSaving, textOf } from './drafts'
+import { clearDraft, drafts, isDirty, endSaving, rebaseDraft, saving, setDraft, startSaving, textOf } from './drafts'
 import { codeOf, errorText } from './errors'
 import { createLatest } from './latest'
 import { currentLayout } from './layout'
+import { createPlaces } from './order'
 import { queryClient } from './queryClient'
 import { navigate } from './router'
 import { serially } from './serial'
+import { holdAccount } from './session'
 import { useStore } from './store'
 import { announce, notify } from './toast'
 import { editing, showRoutes } from './workspace'
@@ -135,22 +137,36 @@ export const saveResponse = (route: Route, id: number, patch: Partial<ResponseIn
   return saved
 })
 
-/** Falso se falhou; o rascunho continua onde estava. */
-export async function saveBody(route: Route, response: MockResponse): Promise<boolean> {
+/** O corpo no servidor já não é aquele sobre o qual a pessoa escreveu. */
+type Conflict = { route: Route; theirs: MockResponse }
+
+/** Se falhar ou houver conflito, o rascunho continua onde estava. */
+export async function saveBody(route: Route, response: MockResponse): Promise<'saved' | 'failed' | Conflict> {
+  const { id } = response
   const text = textOf(drafts.get(), response)
-  if (saving.get().has(response.id)) return false
-  if (text === response.body) return true
-  startSaving(response.id)
+  if (saving.get().has(id)) return 'failed'
+  if (text === response.body) return 'saved'
+  const base = drafts.get()[id]?.base
+  const still = holdAccount()
+  startSaving(id)
   try {
-    await saveResponse(route, response.id, { body: text })
-    endSaving(response.id, text)
-    notify(texts().responses.saved)
-    return true
+    // Mudança vazia: só traz a rota como está no servidor
+    const now = await saveResponse(route, id, {})
+    const theirs = now.responses.find(other => other.id === id)
+    if (theirs && base !== undefined && theirs.body !== base && theirs.body !== text) {
+      endSaving(id, theirs.body)
+      return { route: now, theirs }
+    }
+    await saveResponse(route, id, { body: text })
+    rebaseDraft({ id, body: text })
+    endSaving(id, text)
+    if (still()) notify(texts().responses.saved)
+    return 'saved'
   } catch (error) {
-    endSaving(response.id, response.body)
-    notify(`${texts().responses.saveFailed}. ${errorText(texts(), error)}`, { error: true })
+    endSaving(id, response.body)
+    if (still()) notify(`${texts().responses.saveFailed}. ${errorText(texts(), error)}`, { error: true })
     if (codeOf(error) === 'NOT_FOUND') void refetch(route.projectId)
-    return false
+    return 'failed'
   }
 }
 
@@ -182,10 +198,25 @@ export async function duplicateRoute(route: Route) {
   }
 }
 
-/** Oferece Desfazer; se o desfazer falhar, oferece de novo, para nada se perder. */
-export function offerUndo(text: string, undo: () => Promise<void>) {
-  const run = () => void undo().catch(error => notify(errorText(texts(), error), { undo: { label: texts().common.undo, run }, ms: 30_000 }))
-  notify(text, { undo: { label: texts().common.undo, run } })
+/** Um desfazer por vez, na ordem pedida: o seguinte pode depender do que o anterior recriou. */
+let undoing = Promise.resolve()
+
+/** Oferece Desfazer; se o desfazer falhar, volta à pilha, para nada se perder. */
+function offerUndo(projectId: number, text: (t: Texts) => string, undo: () => Promise<void> | void) {
+  const still = holdAccount()
+  const run = () => {
+    undoing = undoing.then(undo).catch(error => { if (still()) notify(t => errorText(t, error), { undo: run, ms: 30_000, id, projectId }) })
+  }
+  const id = notify(text, { undo: run, projectId })
+}
+
+const routePlaces = createPlaces()
+const responsePlaces = createPlaces()
+
+/** A ordem que está na tela, com a mudança que ainda vai para o servidor. */
+function shownIds(projectId: number): number[] {
+  const order = orders.pending.get().get(projectId)
+  return (order ? inOrder(cached(projectId), order) : cached(projectId)).map(({ id }) => id)
 }
 
 const inputOf = (route: Route): RouteInput => ({
@@ -198,10 +229,12 @@ const inputOf = (route: Route): RouteInput => ({
 export async function deleteRoute(routes: Route[], route: Route) {
   const { projectId } = route
   const at = routes.findIndex(({ id }) => id === route.id)
+  const still = holdAccount()
   const unsaved = route.responses.map(response => (isDirty(drafts.get(), response) ? textOf(drafts.get(), response) : null))
   try {
     await serially(projectId, async () => {
       await api.deleteRoute(route.id)
+      routePlaces.remember(projectId, routes.map(({ id }) => id))
       for (const response of route.responses) clearDraft(response.id)
       const next = routes[at + 1] ?? routes[at - 1]
       if (next && currentLayout() !== 'celular') openRoute(next)
@@ -209,40 +242,76 @@ export async function deleteRoute(routes: Route[], route: Route) {
       await write(projectId, all => all.filter(({ id }) => id !== route.id))
     })
   } catch (error) {
-    return notify(errorText(texts(), error), { error: true })
+    if (still()) notify(errorText(texts(), error), { error: true })
+    return
   }
-  offerUndo(texts().route.deleted(route.path), async () => {
+  if (still()) offerUndo(projectId, t => t.route.deleted(route.path), async () => {
     const again = await createRoute(projectId, inputOf(route))
-    const ids = cached(projectId).map(({ id }) => id).filter(id => id !== again.id)
-    ids.splice(at, 0, again.id)
+    const ids = shownIds(projectId).filter(id => id !== again.id)
+    ids.splice(routePlaces.placeOf(projectId, route.id, ids), 0, again.id)
     orders.push(projectId, ids)
-    again.responses.forEach((response, i) => { if (typeof unsaved[i] === 'string') setDraft(again, response, unsaved[i]) })
+    routePlaces.replace(route.id, again.id)
+    again.responses.forEach((response, i) => {
+      responsePlaces.replace(route.responses[i]!.id, response.id)
+      if (typeof unsaved[i] === 'string') setDraft(again, response, unsaved[i])
+    })
     openRoute(again)
   })
 }
 
 export async function deleteResponse(route: Route, response: MockResponse) {
-  const t = texts().responses
-  const at = route.responses.findIndex(({ id }) => id === response.id)
+  const { projectId } = route
   const wasActive = route.activeResponseId === response.id
   const unsaved = isDirty(drafts.get(), response) ? textOf(drafts.get(), response) : null
+  const still = holdAccount()
   let left: Route
   try {
-    left = await serially(route.projectId, async () => {
+    left = await serially(projectId, async () => {
       const saved = await api.deleteResponse(response.id)
+      responsePlaces.remember(route.id, route.responses.map(({ id }) => id))
       editing.set(null)
       clearDraft(response.id)
       await writeRoute(saved)
       return saved
     })
   } catch (error) {
-    return notify(errorText(texts(), error), { error: true })
+    if (still()) notify(errorText(texts(), error), { error: true })
+    return
   }
-  offerUndo(wasActive ? t.deletedNow(activeOf(left).statusCode) : t.deleted, async () => {
+  if (still()) offerUndo(projectId, t => (wasActive ? t.responses.deletedNow(activeOf(left).statusCode) : t.responses.deleted), async () => {
     const { name, statusCode, body } = response
-    const again = await createResponse(route, { name, statusCode, body, order: at })
+    // A rota pode ter sido apagada e recriada nesse meio-tempo
+    const target = { id: routePlaces.latest(route.id), projectId }
+    const now = cached(projectId).find(({ id }) => id === target.id)?.responses.map(({ id }) => id) ?? []
+    const again = await createResponse(target, { name, statusCode, body, order: responsePlaces.placeOf(route.id, response.id, now) })
+    responsePlaces.replace(response.id, again.response.id)
     if (unsaved !== null) setDraft(again.route, again.response, unsaved)
+    openRoute(target)
     editing.set(again.response.id)
-    if (wasActive) switches.push(route.id, { projectId: route.projectId, responseId: again.response.id })
+    if (wasActive) switches.push(target.id, { projectId, responseId: again.response.id })
+  })
+}
+
+/** O texto digitado some do editor; Desfazer o devolve à resposta, onde ela estiver. */
+export function discardDraft(route: Route, response: MockResponse, said = (t: Texts) => t.responses.discarded) {
+  const text = textOf(drafts.get(), response)
+  clearDraft(response.id)
+  offerUndo(route.projectId, said, () => {
+    const id = responsePlaces.latest(response.id)
+    const home = cached(route.projectId).find(({ responses }) => responses.some(other => other.id === id))
+    setDraft(home ?? route, home?.responses.find(other => other.id === id) ?? response, text)
+  })
+}
+
+/** Põe no editor o corpo da outra janela; o texto daqui volta com Desfazer. */
+export const loadTheirs = (route: Route, theirs: MockResponse) => discardDraft(route, theirs, t => t.conflict.loaded)
+
+/** Devolve só o cabeçalho removido, no lugar dele; o que mudou depois nos outros fica. */
+export function offerHeaderBack(route: Route, name: string) {
+  const { projectId, headers: before } = route
+  offerUndo(projectId, t => t.route.headerRemoved, async () => {
+    const current = cached(projectId).find(({ id }) => id === routePlaces.latest(route.id)) ?? route
+    const back = Object.keys(before).filter(key => key === name || key in current.headers).map(key => [key, current.headers[key] ?? before[key]!])
+    await saveRoute(current, { headers: { ...Object.fromEntries(back), ...current.headers } })
   })
 }

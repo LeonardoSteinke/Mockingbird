@@ -64,7 +64,6 @@ export type ErrorCode =
   | 'NOT_FOUND' | 'ROUTE_EXISTS' | 'LOGIN_TAKEN' | 'WRONG_PASSWORD' | 'LAST_RESPONSE' | 'TOO_LARGE'
   | 'RATE_LIMITED' | 'INVALID_IMPORT' | 'INTERNAL' | 'NO_ANSWER'
 
-export const MAX_BODY_BYTES = 1024 * 1024
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
 /** O servidor guarda as últimas 500 chamadas de cada projeto. */
 export const MAX_CALLS = 500

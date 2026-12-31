@@ -10,7 +10,7 @@ Object.assign(globalThis, {
     removeItem: (key: string) => { saved.delete(key) },
   },
 })
-const { clearDraft, dirtyIn, drafts, endSaving, flushDrafts, isDirty, openDrafts, orphans, setDraft, startSaving, textOf } = await import('../src/lib/drafts')
+const { clearDraft, dirtyIn, drafts, endSaving, flushDrafts, isDirty, openDrafts, orphans, rebaseDraft, setDraft, startSaving, textOf } = await import('../src/lib/drafts')
 
 const response = (id: number, body: string): MockResponse => ({ id, name: `r${id}`, statusCode: 200, body, order: id })
 const route: Route = {
@@ -87,4 +87,12 @@ test('rascunho de resposta apagada em outra janela aparece como órfão', () => 
   assert.deepEqual(orphans(drafts.get(), 9, [left]).map(([id, draft]) => [id, draft.text]), [[11, 'não me perca']])
   assert.deepEqual(orphans(drafts.get(), 9, [route]), [])
   assert.deepEqual(orphans(drafts.get(), 8, [left]), [])
+})
+
+test('o rascunho lembra o corpo de origem até a pessoa aceitar o novo', () => {
+  setDraft(route, first, 'v1')
+  setDraft(route, { ...first, body: 'de outra janela' }, 'v2')
+  assert.equal(drafts.get()[first.id]?.base, first.body)
+  rebaseDraft({ id: first.id, body: 'de outra janela' })
+  assert.equal(drafts.get()[first.id]?.base, 'de outra janela')
 })

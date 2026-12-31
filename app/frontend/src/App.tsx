@@ -14,7 +14,7 @@ import { useAppLocation } from './lib/router'
 import { session } from './lib/session'
 import { inField, isSingleKey, useKeys } from './lib/shortcuts'
 import { useStore } from './lib/store'
-import { runToastAction, toast } from './lib/toast'
+import { undoLast } from './lib/toast'
 import { NotFound } from './pages/NotFound'
 import { Projects } from './pages/Projects'
 import { SignIn } from './pages/SignIn'
@@ -55,9 +55,7 @@ function Screens() {
         openDialog(<Search />, 'd-busca')
         return true
       }
-      if (key !== 'z' || dialog.get() || inField(event.target) || !toast.get()?.undo) return
-      runToastAction()
-      return true
+      return key === 'z' && !dialog.get() && !inField(event.target) && undoLast()
     }
     if (event.key !== '?' || !isSingleKey(event)) return
     openDialog(<Shortcuts />)

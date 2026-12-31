@@ -3,7 +3,8 @@ import { Icon } from '../../components/Icon'
 import { useTexts } from '../../i18n'
 import type { Route } from '../../lib/contract'
 import { fieldText } from '../../lib/errors'
-import { offerUndo, saveRoute } from '../../lib/routes'
+import { offerHeaderBack, saveRoute } from '../../lib/routes'
+import { holdAccount } from '../../lib/session'
 import { announce, notify } from '../../lib/toast'
 import { unsavedFields } from '../../lib/unsaved'
 
@@ -49,14 +50,13 @@ export function Headers({ route }: { route: Route }) {
   }
 
   async function remove(row: Row) {
-    const before = route.headers
-    const known = Object.hasOwn(before, row.name.trim())
+    const known = Object.hasOwn(route.headers, row.name.trim())
     const left = rows.filter(({ key }) => key !== row.key)
     setRows(left)
     box.current?.querySelector<HTMLElement>('[data-add]')?.focus()
     if (!known) return void commit(left)
     if (await commit(left)) {
-      offerUndo(t.route.headerRemoved, async () => { await saveRoute(route, { headers: before }) })
+      offerHeaderBack(route, row.name.trim())
     }
   }
 
@@ -74,9 +74,10 @@ export function Headers({ route }: { route: Route }) {
   const leave = useEffectEvent(() => {
     if (!dirty) return
     const lost = (reason: string) => notify(`${t.route.headers}: ${reason}`, { error: true })
+    const still = holdAccount()
     const problem = problemIn(rows)
     if (problem) lost(problem)
-    else saveRoute(route, { headers: toHeaders(rows) }).catch(reason => lost(explain(reason)))
+    else saveRoute(route, { headers: toHeaders(rows) }).catch(reason => { if (still()) lost(explain(reason)) })
   })
   useEffect(() => () => leave(), [])
 

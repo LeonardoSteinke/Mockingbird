@@ -1,9 +1,10 @@
 import { createElement } from 'react'
+import { saveOrAsk } from '../../dialogs/saveOrAsk'
 import { NewRoute } from '../../dialogs/NewRoute'
 import type { Route } from '../../lib/contract'
 import { dialog, openDialog } from '../../lib/dialogs'
 import { currentLayout } from '../../lib/layout'
-import { editedIn, openRoute, saveBody, switchTo } from '../../lib/routes'
+import { editedIn, openRoute, switchTo } from '../../lib/routes'
 import { inField, isSingleKey, useKeys } from '../../lib/shortcuts'
 import { editing, filter, openCall, rail, showRail, showTest, tab } from '../../lib/workspace'
 import { matching } from './filter'
@@ -12,7 +13,7 @@ export function useProjectKeys(projectId: number, routes: Route[], route: Route 
   useKeys(event => {
     if (event.ctrlKey || event.metaKey) {
       if (event.key.toLowerCase() === 's') {
-        if (route && !dialog.get()) void saveBody(route, editedIn(route, editing.get()))
+        if (route && !dialog.get()) void saveOrAsk(route, editedIn(route, editing.get()))
         return true
       }
       if (event.key !== 'Enter' || tab.get() !== 'test' || dialog.get()) return

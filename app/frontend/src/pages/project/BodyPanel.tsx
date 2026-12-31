@@ -3,18 +3,19 @@ import type { EditorHandle, EditorProps } from '../../components/CodeEditor'
 import { Icon } from '../../components/Icon'
 import { Json } from '../../components/marks'
 import { ShortField } from '../../components/ShortField'
+import { saveOrAsk } from '../../dialogs/saveOrAsk'
 import { useTexts } from '../../i18n'
 import type { MockResponse, Route } from '../../lib/contract'
-import { clearDraft, drafts, isDirty, saving, setDraft, textOf } from '../../lib/drafts'
+import { drafts, isDirty, saving, setDraft, textOf } from '../../lib/drafts'
 import { fieldText } from '../../lib/errors'
 import { byteLength, formatSize } from '../../lib/format'
 import { findJsonError, formatJson } from '../../lib/json'
 import { ctrlKey } from '../../lib/layout'
 import { language } from '../../lib/preferences'
-import { deleteResponse, labelOfResponse, saveBody, saveResponse } from '../../lib/routes'
+import { deleteResponse, discardDraft, labelOfResponse, saveResponse } from '../../lib/routes'
 import { isStatusCode } from '../../lib/status'
 import { useStore } from '../../lib/store'
-import { announce, notify } from '../../lib/toast'
+import { announce } from '../../lib/toast'
 
 const CodeEditor = lazy(() => import('../../components/CodeEditor'))
 /** Acima disso o destaque atrasa a digitação. */
@@ -37,8 +38,7 @@ export function BodyPanel({ route, response }: { route: Route; response: MockRes
   const label = labelOfResponse(response)
 
   function discard() {
-    clearDraft(response.id)
-    notify(t.responses.discarded, { undo: { label: t.common.undo, run: () => setDraft(route, response, text) } })
+    discardDraft(route, response)
     editor.current?.focus()
   }
   function format() {
@@ -56,11 +56,12 @@ export function BodyPanel({ route, response }: { route: Route; response: MockRes
       <div className="sobre-corpo">
         <CodeAndName key={response.id} route={route} response={response} />
         <button
-          type="button" className="b icone" disabled={only} aria-label={t.responses.delete} title={only ? t.errors.LAST_RESPONSE : t.responses.delete}
+          type="button" className="b icone" disabled={only} aria-label={t.responses.delete} aria-describedby={only ? 'last-response' : undefined} title={only ? undefined : t.responses.delete}
           onClick={() => void deleteResponse(route, response)}
         >
           <Icon name="trash" />
         </button>
+        {only && <p className="suave" id="last-response">{t.errors.LAST_RESPONSE}</p>}
       </div>
       <div className="editor">
         <EditorFallback fallback={<PlainEditor {...props} />}>
@@ -72,7 +73,7 @@ export function BodyPanel({ route, response }: { route: Route; response: MockRes
       {/* O toque aqui não pode tirar o foco do corpo: o rodapé mudaria de lugar e o clique erraria o botão */}
       <div className={`rodape-corpo ${dirty ? 'sujo' : ''}`} onMouseDown={event => { if ((event.target as Element).closest('button')) event.preventDefault() }}>
         <div className="cresce" id="body-state">
-          {dirty && <><strong>{t.responses.notSaved}</strong> {response.id === route.activeResponseId && `${t.responses.stillPrevious} `}</>}
+          {dirty && <><strong>{t.responses.notSaved}</strong> {response.id === route.activeResponseId && <span className="ainda">{t.responses.stillPrevious} </span>}</>}
           {error
             ? (
               <>
@@ -87,7 +88,7 @@ export function BodyPanel({ route, response }: { route: Route; response: MockRes
           {dirty && <button type="button" className="b" onClick={discard}>{t.responses.discard}</button>}
           <button
             type="button" ref={saveButton} className="b cheio" disabled={!dirty} aria-disabled={busy} title={`${ctrlKey} S`}
-            onClick={() => { void saveBody(route, response); editor.current?.focus() }}
+            onClick={() => { void saveOrAsk(route, response); editor.current?.focus() }}
           >
             {busy ? t.responses.saving : t.responses.save}
           </button>

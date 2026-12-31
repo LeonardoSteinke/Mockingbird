@@ -222,6 +222,13 @@ export const pt = {
     recreate: 'Criar de novo',
   },
 
+  conflict: {
+    title: 'Este corpo mudou em outra janela.',
+    text: 'Salvar o seu apaga o que foi salvo lá.',
+    seeTheirs: 'Ver o de lá',
+    saveMine: 'Salvar o meu',
+    loaded: 'O corpo da outra janela está no editor',
+  },
   leave: {
     title: 'Salvar antes de sair?',
     one: ['O corpo de', 'tem alterações não salvas.'] as [string, string],
@@ -240,7 +247,7 @@ export const pt = {
     usesSaved: 'O teste usa os corpos salvos, não o que ainda está no editor.',
     authIncluded: (type: string) => `A autenticação ${type} da rota vai junto.`,
     result: 'Resultado',
-    resultBody: 'Corpo recebido',
+    resultBody: 'Corpo da resposta',
     noBody: 'Resposta sem corpo.',
     failed: 'A chamada não chegou ao servidor. Confira se ele está no ar e se a autenticação da rota tem só caracteres simples.',
     redirect: 'Redirecionamento: o navegador não mostra os detalhes. Veja em Chamadas.',
@@ -265,6 +272,7 @@ export const pt = {
     newer: 'Mais nova',
     older: 'Mais antiga',
     openRoute: 'Abrir rota',
+    openRouteFor: (call: string) => `Abrir rota de ${call}`,
     back: 'Voltar para chamadas',
     params: 'Parâmetros',
     requestBody: 'Corpo recebido',

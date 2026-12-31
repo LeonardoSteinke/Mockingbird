@@ -10,7 +10,7 @@ import { dropProjectDrafts } from '../lib/drafts'
 import { codeOf, errorText } from '../lib/errors'
 import { queryClient } from '../lib/queryClient'
 import { navigate } from '../lib/router'
-import { notify } from '../lib/toast'
+import { dismissProject, notify } from '../lib/toast'
 
 /** Apagar o projeto e trocar o endereço não têm volta: só liberam com o nome escrito. */
 export function ConfirmProject({ project, action, routeCount }: { project: Project; action: 'delete' | 'address'; routeCount: number }) {
@@ -32,6 +32,7 @@ export function ConfirmProject({ project, action, routeCount }: { project: Proje
         return notify(t.settings.addressChanged)
       }
       dropProjectDrafts(project.id)
+      dismissProject(project.id)
       closeDialog({ returnFocus: false })
       navigate('/projects', { replace: true })
       queryClient.removeQueries({ queryKey: ['project', project.id] })
