@@ -266,3 +266,27 @@ test('fechar diálogo e menu devolve o foco a quem abriu', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect.poll(() => focused(page)).toBe('Mais ações da rota')
 })
+
+test('apagar com a rede lenta não traz de volta quem já foi para outra tela', async ({ page }) => {
+  const data = await openRoute(page, 2)
+  await page.route('**/api/routes/*', async route => {
+    if (route.request().method() === 'DELETE') await new Promise(done => setTimeout(done, 900))
+    await route.continue()
+  })
+  await page.getByRole('button', { name: 'Mais ações da rota' }).click()
+  await page.getByRole('menuitem', { name: /Apagar/ }).click()
+  await page.getByRole('link', { name: 'Configurações do projeto' }).click()
+  await expect.poll(async () => (await routesOf(data)).length).toBe(6)
+  await expect(toast(page).getByRole('button', { name: 'Desfazer' })).toBeVisible()
+  await expect(page).toHaveURL(/\/settings$/)
+})
+
+test('desfazer devolve o corpo que outra janela acabou de salvar', async ({ page }) => {
+  const data = await openRoute(page, 2)
+  const before = (await routesOf(data))[2]!
+  await data.call('PATCH', `/responses/${before.responses[0]!.id}`, { body: '{"outra":"janela"}' })
+  await page.getByRole('button', { name: 'Mais ações da rota' }).click()
+  await page.getByRole('menuitem', { name: /Apagar/ }).click()
+  await toast(page).getByRole('button', { name: 'Desfazer' }).click()
+  await expect.poll(async () => (await routesOf(data)).find(({ path }) => path === before.path)?.responses[0]?.body).toBe('{"outra":"janela"}')
+})

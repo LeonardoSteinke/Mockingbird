@@ -9,7 +9,7 @@ import { createLatest } from './latest'
 import { currentLayout } from './layout'
 import { createPlaces } from './order'
 import { queryClient } from './queryClient'
-import { navigate } from './router'
+import { navigate, path } from './router'
 import { serially } from './serial'
 import { holdAccount } from './session'
 import { useStore } from './store'
@@ -228,17 +228,22 @@ const inputOf = (route: Route): RouteInput => ({
 /** Some no servidor na hora; Desfazer recria com tudo que ela tinha, na mesma posição. */
 export async function deleteRoute(routes: Route[], route: Route) {
   const { projectId } = route
+  // O que Desfazer recria: a rota como está no servidor, e não a cópia desta janela
+  let latest = route
   const at = routes.findIndex(({ id }) => id === route.id)
   const still = holdAccount()
-  const unsaved = route.responses.map(response => (isDirty(drafts.get(), response) ? textOf(drafts.get(), response) : null))
+  const unsaved = new Map(route.responses.filter(response => isDirty(drafts.get(), response)).map(response => [response.id, textOf(drafts.get(), response)]))
   try {
     await serially(projectId, async () => {
+      latest = await api.updateRoute(route.id, {})
       await api.deleteRoute(route.id)
       routePlaces.remember(projectId, routes.map(({ id }) => id))
       for (const response of route.responses) clearDraft(response.id)
       const next = routes[at + 1] ?? routes[at - 1]
-      if (next && currentLayout() !== 'celular') openRoute(next)
-      else navigate(`/project/${projectId}`)
+      // Quem já foi para outra tela, ou saiu da conta, não é trazido de volta
+      const here = still() && [`/project/${projectId}`, `/project/${projectId}/route/${route.id}`].includes(path.get())
+      if (here && next && currentLayout() !== 'celular') openRoute(next)
+      else if (here) navigate(`/project/${projectId}`)
       await write(projectId, all => all.filter(({ id }) => id !== route.id))
     })
   } catch (error) {
@@ -246,14 +251,16 @@ export async function deleteRoute(routes: Route[], route: Route) {
     return
   }
   if (still()) offerUndo(projectId, t => t.route.deleted(route.path), async () => {
-    const again = await createRoute(projectId, inputOf(route))
+    const again = await createRoute(projectId, inputOf(latest))
     const ids = shownIds(projectId).filter(id => id !== again.id)
     ids.splice(routePlaces.placeOf(projectId, route.id, ids), 0, again.id)
     orders.push(projectId, ids)
     routePlaces.replace(route.id, again.id)
     again.responses.forEach((response, i) => {
-      responsePlaces.replace(route.responses[i]!.id, response.id)
-      if (typeof unsaved[i] === 'string') setDraft(again, response, unsaved[i])
+      const old = latest.responses[i]!
+      responsePlaces.replace(old.id, response.id)
+      const text = unsaved.get(old.id)
+      if (text !== undefined) setDraft(again, response, text)
     })
     openRoute(again)
   })
@@ -264,9 +271,12 @@ export async function deleteResponse(route: Route, response: MockResponse) {
   const wasActive = route.activeResponseId === response.id
   const unsaved = isDirty(drafts.get(), response) ? textOf(drafts.get(), response) : null
   const still = holdAccount()
+  let latest = response
   let left: Route
   try {
     left = await serially(projectId, async () => {
+      const now = await api.updateRoute(route.id, {})
+      latest = now.responses.find(({ id }) => id === response.id) ?? response
       const saved = await api.deleteResponse(response.id)
       responsePlaces.remember(route.id, route.responses.map(({ id }) => id))
       editing.set(null)
@@ -279,7 +289,7 @@ export async function deleteResponse(route: Route, response: MockResponse) {
     return
   }
   if (still()) offerUndo(projectId, t => (wasActive ? t.responses.deletedNow(activeOf(left).statusCode) : t.responses.deleted), async () => {
-    const { name, statusCode, body } = response
+    const { name, statusCode, body } = latest
     // A rota pode ter sido apagada e recriada nesse meio-tempo
     const target = { id: routePlaces.latest(route.id), projectId }
     const now = cached(projectId).find(({ id }) => id === target.id)?.responses.map(({ id }) => id) ?? []
