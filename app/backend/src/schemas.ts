@@ -41,6 +41,8 @@ const body = text().superRefine((value, ctx) => {
 const statusCode = z.number().int().min(200).max(599);
 const responseName = text().trim().max(100);
 export const responseInput = z.object({ name: responseName.default(''), statusCode, body });
+/** `order` é a posição em que a resposta entra; além do fim, vai para o fim. */
+export const newResponseInput = responseInput.extend({ order: z.number().int().min(0).optional() });
 export const responsePatch = z.object({
   name: responseName.optional(),
   statusCode: statusCode.optional(),

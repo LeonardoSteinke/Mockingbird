@@ -10,8 +10,14 @@ import {
   insertRoutes, ownedRoute, publicRoute, routeData, routeExists, takenRoutes, withResponses, type StoredRoute,
 } from './routeStore.js';
 import {
-  activeInput, MAX_RESPONSES, orderInput, responseInput, responsePatch, routeInput, routePatch, type RouteInput,
+  activeInput, MAX_RESPONSES, newResponseInput, orderInput, responsePatch, routeInput, routePatch, type RouteInput,
 } from './schemas.js';
+
+/** Mantém `order` igual à posição na lista: só grava as respostas que mudam de lugar. */
+const renumber = (responses: StoredRoute['responses'], position: (index: number) => number) =>
+  responses.map(({ id, order }, i) => ({ id, order, next: position(i) }))
+    .filter(({ order, next }) => order !== next)
+    .map(({ id, next }) => ({ where: { id }, data: { order: next } }));
 
 export function routeRoutes(prisma: PrismaClient) {
   const router = Router();
@@ -120,13 +126,20 @@ export function routeRoutes(prisma: PrismaClient) {
   });
 
   router.post('/routes/:id/responses', routeBody, async (req, res) => {
-    const { body, ...input } = parse(responseInput, req.body);
+    const { body, order = MAX_RESPONSES, ...input } = parse(newResponseInput, req.body);
     res.status(201).json(await change(res, idParam(req), async route => {
       if (route.responses.length >= MAX_RESPONSES)
         throw new ApiError('INVALID_INPUT', `A route can have at most ${MAX_RESPONSES} responses`);
-      const order = (route.responses.at(-1)?.order ?? -1) + 1;
+      const position = Math.min(order, route.responses.length);
       await prisma.endpoint.update({
-        where: { id: route.id }, data: { updatedAt: new Date(), responses: { create: { ...input, responseBody: body, order } } },
+        where: { id: route.id },
+        data: {
+          updatedAt: new Date(),
+          responses: {
+            update: renumber(route.responses, i => (i < position ? i : i + 1)),
+            create: { ...input, responseBody: body, order: position },
+          },
+        },
       });
     }));
   });
@@ -150,7 +163,10 @@ export function routeRoutes(prisma: PrismaClient) {
       const activeId = publicRoute(route).activeResponseId;
       await prisma.endpoint.update({
         where: { id: endpointId },
-        data: { activeResponseId: activeId === id ? rest[0]!.id : activeId, responses: { delete: { id } } },
+        data: {
+          activeResponseId: activeId === id ? rest[0]!.id : activeId,
+          responses: { delete: { id }, update: renumber(rest, i => i) },
+        },
       });
     }));
   });

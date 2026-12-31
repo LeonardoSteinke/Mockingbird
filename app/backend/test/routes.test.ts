@@ -127,6 +127,28 @@ test('respostas: criar, editar e apagar', async t => {
   assert.equal((await as('POST', `/routes/${route.id}/responses`, { statusCode: 200, body: '' })).status, 400);
 });
 
+test('resposta entra na posição pedida, e desfazer devolve ao mesmo lugar', async t => {
+  const as = await (await startApi(t)).signUp();
+  const { id } = await newProject(as);
+  const route = await newRoute(as, id, { path: '/a', responses: ['a', 'b', 'c', 'd'].map(body => ({ statusCode: 200, body })) });
+  const list = (r: any) => r.responses.map((item: any) => [item.body, item.order]);
+  const add = async (body: string, order?: unknown) => as('POST', `/routes/${route.id}/responses`, { statusCode: 200, body, order });
+
+  // Apagar fecha o buraco: `order` continua sendo a posição
+  await as('DELETE', `/responses/${route.responses[1].id}`);
+  const [, c] = (await as('GET', `/projects/${id}/routes`)).body[0].responses;
+  assert.deepEqual([c.body, c.order], ['c', 1]);
+  await as('DELETE', `/responses/${c.id}`);
+  const undone = (await add('c', c.order)).body;
+  assert.deepEqual(list(undone), [['a', 0], ['c', 1], ['d', 2]]);
+  assert.equal(undone.activeResponseId, route.activeResponseId);
+
+  assert.deepEqual(list((await add('primeira', 0)).body), [['primeira', 0], ['a', 1], ['c', 2], ['d', 3]]);
+  assert.deepEqual(list((await add('fim', 99)).body).at(-1), ['fim', 4]);
+  assert.deepEqual(list((await add('último')).body).at(-1), ['último', 5]);
+  for (const bad of [-1, 1.5, '0', null]) assert.equal((await add('x', bad)).body.field, 'order');
+});
+
 test('apagar duas respostas ao mesmo tempo deixa uma', async t => {
   const as = await (await startApi(t)).signUp();
   const { id } = await newProject(as);
