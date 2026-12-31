@@ -39,6 +39,21 @@ test('chamadas: ver, ler e voltar', async ({ page }) => {
   await expect(page.locator('.rota')).toHaveCount(7)
 })
 
+test('ao apagar rota de caminho longo, Desfazer continua na tela', async ({ page }) => {
+  const long = '/organizacoes/:organizacao/departamentos/:departamento/funcionarios/:funcionario'
+  await page.setViewportSize({ width: 320, height: 700 })
+  const data = await enter(page, ({ shop }) => `/project/${shop.id}`)
+  const { id } = await data.call<{ id: number }>('POST', `/projects/${data.shop.id}/routes`, { method: 'GET', path: long })
+  await page.goto(`/project/${data.shop.id}/route/${id}`)
+  await page.getByRole('button', { name: 'Mais ações' }).tap()
+  await page.getByRole('menuitem', { name: /Apagar/ }).tap()
+  const undo = toast(page).getByRole('button', { name: 'Desfazer' })
+  await expect(undo).toBeInViewport({ ratio: 1 })
+  await expect(toast(page).getByRole('button', { name: 'Fechar aviso' })).toBeInViewport({ ratio: 1 })
+  await undo.tap()
+  await expect.poll(async () => (await routesOf(data)).some(({ path }) => path === long)).toBe(true)
+})
+
 const LINES = Array.from({ length: 30 }, (_, i) => `linha ${i}`).join('\n')
 
 /** Onde está o cursor e o que há de livre: do alto da tela ao rodapé do corpo. */
