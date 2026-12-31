@@ -1,0 +1,32 @@
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import './tokens.css';
+@import './components.css';
+@import './pages.css';
+
+/* Utilitários com as cores e medidas do guia (docs/refazer/DESIGN.md) */
+@theme inline {
+  --color-*: initial;
+  --color-dorso: var(--dorso);
+  --color-dorso-2: var(--dorso-2);
+  --color-peito: var(--peito);
+  --color-asa: var(--asa);
+  --color-tinta: var(--tinta);
+  --color-tinta-2: var(--tinta-2);
+  --color-linha: var(--linha);
+  --color-borda: var(--borda);
+  --color-perigo: var(--perigo);
+  --font-ui: var(--ui);
+  --font-mono: var(--mono);
+  --text-*: initial;
+  --text-13: var(--t-13);
+  --text-14: var(--t-14);
+  --text-15: var(--t-15);
+  --text-18: var(--t-18);
+  --text-22: var(--t-22);
+  --breakpoint-*: initial;
+  --breakpoint-tablet: 720px;
+  --breakpoint-mesa: 1180px;
+}
