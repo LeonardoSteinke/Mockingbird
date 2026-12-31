@@ -139,6 +139,16 @@ test('cabeçalhos antigos ilegíveis não viram erro', async t => {
   }
 });
 
+test('chamadas demais em atraso são recusadas, e a vaga volta', async t => {
+  const { mock, route } = await setup(t);
+  await route({ path: '/lenta', delay: 1500 });
+  await route({ path: '/rapida' });
+  const statuses = await Promise.all(Array.from({ length: 105 }, async () => (await mock('/lenta')).status));
+  assert.deepEqual([statuses.filter(s => s === 200).length, statuses.filter(s => s === 429).length], [100, 5]);
+  assert.equal((await mock('/rapida')).status, 200);
+  assert.equal((await mock('/lenta')).status, 200);
+});
+
 test('atraso da rota', async t => {
   const { mock, route } = await setup(t);
   await route({ path: '/lenta', delay: 200 });

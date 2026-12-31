@@ -27,7 +27,7 @@ export const pt = {
     login: 'Escreva seu usuário.',
     password: 'Escreva sua senha.',
     passwordShort: 'Use pelo menos 10 caracteres.',
-    passwordLong: 'Use no máximo 128 caracteres.',
+    passwordLong: 'Senha longa demais: use até 72 caracteres (acentos contam em dobro).',
     currentPassword: 'Escreva a senha atual.',
     projectName: 'Dê um nome ao projeto.',
     statusCode: 'Use um código de 200 a 599.',

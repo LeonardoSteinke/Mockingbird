@@ -8,7 +8,8 @@ export const MAX_RESPONSES = 50;
 // O PostgreSQL não aceita o caractere nulo em texto
 const text = () => z.string().refine(value => !value.includes('\0'), 'Must not contain null characters');
 const title = text().trim().min(1).max(100);
-const password = z.string().min(10).max(128);
+// O bcrypt ignora em silêncio o que passa de 72 bytes
+const password = z.string().min(10).refine(value => Buffer.byteLength(value) <= 72, 'Must have at most 72 bytes');
 
 export const registerInput = z.object({
   login: title.transform(login => login.toLowerCase()),

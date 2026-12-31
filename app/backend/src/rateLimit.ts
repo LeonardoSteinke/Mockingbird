@@ -21,6 +21,11 @@ export class RateLimiter {
     return entry.count > this.max;
   }
 
-  clear(key: string) { this.entries.delete(key); }
+  /** Devolve uma tentativa que deu certo; as erradas continuam contadas. */
+  refund(key: string) {
+    const entry = this.entries.get(key);
+    if (entry && entry.count > 0) entry.count--;
+  }
+
   close() { clearInterval(this.cleanup); }
 }

@@ -103,7 +103,7 @@ function Password() {
     const problems = {
       ...(!currentPassword && { current: t.invalid.currentPassword }),
       ...(newPassword.length < 10 && { next: t.invalid.passwordShort }),
-      ...(newPassword.length > 128 && { next: t.invalid.passwordLong }),
+      ...(new TextEncoder().encode(newPassword).length > 72 && { next: t.invalid.passwordLong }),
     }
     if (Object.keys(problems).length) return fail(problems)
     clear()

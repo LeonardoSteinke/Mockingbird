@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { gzipSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
@@ -5,7 +6,7 @@ import { enter } from './helpers'
 import { SCREENS } from './screens'
 import type { Seed } from './seed'
 
-const axe = createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
 
 async function eachScreen(page: Page, check: (name: string) => Promise<void>, data?: Seed) {
   data ??= await enter(page)
@@ -19,7 +20,8 @@ async function eachScreen(page: Page, check: (name: string) => Promise<void>, da
 }
 
 async function violations(page: Page) {
-  await page.addScriptTag({ path: axe })
+  // Pelo navegador, e não por uma tag: a política de conteúdo do site recusa script de fora
+  await page.evaluate(axe)
   return page.evaluate(async () => {
     const { axe } = window as unknown as { axe: typeof import('axe-core') }
     const { violations } = await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] })

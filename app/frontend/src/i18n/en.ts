@@ -25,7 +25,7 @@ export const en: Texts = {
     login: 'Enter your username.',
     password: 'Enter your password.',
     passwordShort: 'Use at least 10 characters.',
-    passwordLong: 'Use at most 128 characters.',
+    passwordLong: 'Password too long: use up to 72 characters (accented ones count twice).',
     currentPassword: 'Enter your current password.',
     projectName: 'Name the project.',
     statusCode: 'Use a code from 200 to 599.',

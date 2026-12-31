@@ -59,7 +59,7 @@ function SignForm({ create, notice }: { create: boolean; notice: string | null }
     if (!login.trim()) found.login = t.invalid.login
     if (!password) found.password = t.invalid.password
     else if (create && password.length < 10) found.password = t.invalid.passwordShort
-    else if (create && password.length > 128) found.password = t.invalid.passwordLong
+    else if (create && new TextEncoder().encode(password).length > 72) found.password = t.invalid.passwordLong
     if (Object.keys(found).length) return fail(found)
     clear()
     setBusy(true)

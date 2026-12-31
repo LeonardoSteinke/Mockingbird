@@ -47,6 +47,30 @@ const wait = (ms: number, res: Response) => new Promise<void>(resolve => {
   res.once('close', () => { clearTimeout(timer); resolve(); });
 });
 
+/** Chamadas em atraso ao mesmo tempo. Cada uma ocupa memória por até 30 s. */
+const MAX_WAITING = 500;
+const MAX_WAITING_PER_PROJECT = 100;
+
+class Waiting {
+  private total = 0;
+  private readonly projects = new Map<number, number>();
+
+  enter(projectId: number): boolean {
+    const count = this.projects.get(projectId) ?? 0;
+    if (this.total >= MAX_WAITING || count >= MAX_WAITING_PER_PROJECT) return false;
+    this.total++;
+    this.projects.set(projectId, count + 1);
+    return true;
+  }
+
+  leave(projectId: number) {
+    this.total--;
+    const count = this.projects.get(projectId)! - 1;
+    if (count > 0) this.projects.set(projectId, count);
+    else this.projects.delete(projectId);
+  }
+}
+
 function protect(req: Request, res: Response) {
   res.set({
     'Access-Control-Allow-Origin': '*',
@@ -93,6 +117,7 @@ function splitToken(path: string): { token: string; path: string } {
 
 export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
   const router = Router();
+  const waiting = new Waiting();
 
   router.use(async (req, res) => {
     protect(req, res);
@@ -114,9 +139,13 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
     });
     if (!project) return sendError(req, res, 401, { error: 'Invalid project token' });
 
-    let request: Awaited<ReturnType<typeof readBody>>;
+    let tooLarge: boolean;
+    let received: Promise<ReturnType<typeof loggedText>>;
     try {
-      request = await readBody(req);
+      const request = await readBody(req);
+      tooLarge = request.tooLarge;
+      // Fica só o que vai para o histórico: o corpo inteiro não espera o atraso na memória
+      received = readableBody(request.body, req.header('Content-Encoding')).then(loggedText);
     } catch {
       return;
     }
@@ -125,14 +154,13 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
     /** Registra sem fazer a resposta esperar. */
     const log = (statusCode: number, sent: string) => {
       const durationMs = Math.round(performance.now() - started);
-      recorder.recordSoon(readableBody(request.body, req.header('Content-Encoding')).then(body => {
-        const received = loggedText(body);
+      recorder.recordSoon(received.then(received => {
         const answered = loggedText(sent);
         return {
           projectId: project.id, endpointId, method: req.method, path,
           query: req.url.split('?').slice(1).join('?'),
           requestHeaders: loggedHeaders(req.headers),
-          requestBody: received.text, requestTruncated: received.truncated || request.tooLarge,
+          requestBody: received.text, requestTruncated: received.truncated || tooLarge,
           statusCode, responseBody: answered.text, responseTruncated: answered.truncated,
           durationMs, createdAt,
         };
@@ -145,21 +173,33 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
     };
 
     try {
-      if (request.tooLarge) return fail(413, 'Request body is too large', 'TOO_LARGE');
+      if (tooLarge) return fail(413, 'Request body is too large', 'TOO_LARGE');
 
       const own = project.endpoints.filter(route => route.method === req.method);
       const match = matchRoute(own, path)
         ?? (req.method === 'HEAD' ? matchRoute(project.endpoints, path) : undefined);
       const route = match && await prisma.endpoint.findUnique({ where: { id: match.id } });
-      const response = route && (
-        await prisma.response.findFirst({ where: { endpointId: route.id, id: route.activeResponseId ?? 0 } })
-        ?? await prisma.response.findFirst({ where: { endpointId: route.id }, orderBy: [{ order: 'asc' }, { id: 'asc' }] }));
-      if (!route || !response) return fail(404, 'Endpoint not found');
+      const chosen = route && (
+        await prisma.response.findFirst({ where: { endpointId: route.id, id: route.activeResponseId ?? 0 }, select: { id: true } })
+        ?? await prisma.response.findFirst({
+          where: { endpointId: route.id }, orderBy: [{ order: 'asc' }, { id: 'asc' }], select: { id: true },
+        }));
+      if (!route || !chosen) return fail(404, 'Endpoint not found');
       endpointId = route.id;
 
       const denied = authError(route, req.header('Authorization'));
       if (denied) return fail(401, denied);
-      if (route.delay > 0) await wait(route.delay, res);
+      if (route.delay > 0) {
+        if (!waiting.enter(project.id)) return fail(429, 'Too many delayed calls at the same time', 'RATE_LIMITED');
+        try {
+          await wait(route.delay, res);
+        } finally {
+          waiting.leave(project.id);
+        }
+      }
+      // O corpo, de até 1 MB, só é lido depois do atraso
+      const response = await prisma.response.findUnique({ where: { id: chosen.id } });
+      if (!response) return fail(404, 'Endpoint not found');
 
       for (const [name, value] of Object.entries(readMockHeaders(route.headers)))
         res.setHeader(name, name.toLowerCase() === 'content-type' ? utf8ContentType(value)! : value);

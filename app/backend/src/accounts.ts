@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { PrismaClient, User } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { Router, type Request, type Response } from 'express';
@@ -10,6 +11,9 @@ import type { RateLimiter } from './rateLimit.js';
 import { loginInput, profileInput, registerInput } from './schemas.js';
 
 const clientIp = (req: Request) => req.ip ?? req.socket.remoteAddress ?? 'unknown';
+
+/** Sem a conta, compara com este: a demora igual não revela quais usuários existem. */
+const NO_ACCOUNT = bcrypt.hashSync(randomUUID(), 10);
 
 const sendSession = (res: Response, user: User, config: Config) =>
   res.json({ token: signToken(user, config.jwtSecret), user: publicUser(user) });
@@ -41,9 +45,11 @@ export function publicAccountRoutes(
     if (limits.login.hit(ip)) throw new ApiError('RATE_LIMITED', 'Too many attempts. Try again in 15 minutes.');
     const { login, password } = parse(loginInput, req.body);
     const user = await prisma.user.findUnique({ where: { login } });
-    if (!user || !(await bcrypt.compare(password, user.password)))
+    const matches = await bcrypt.compare(password, user?.password ?? NO_ACCOUNT);
+    if (!user || !matches)
       throw new ApiError('INVALID_CREDENTIALS', 'Invalid credentials');
-    limits.login.clear(ip);
+    // Só esta: zerar deixaria quem tem uma conta tentar a senha das outras sem limite
+    limits.login.refund(ip);
     sendSession(res, user, config);
   });
 

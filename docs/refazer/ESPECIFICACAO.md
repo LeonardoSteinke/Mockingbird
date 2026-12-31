@@ -88,7 +88,7 @@ type Method   = 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'|'HEAD'|'OPTIONS'
 | `DELETE /projects/:id/calls` | | 204 |
 | `GET /projects/:id/calls/stream` | | SSE: `data: <Call>`; `: heartbeat` a cada 25 s |
 
-Limites: nome 100, descrição 500, caminho 2048, corpo da resposta 1 MB, atraso 0–30000 ms, código 200–599, 50 respostas por rota, 50 MB de respostas por projeto (`TOO_LARGE`; projeto antigo acima disso continua respondendo e só não cresce), importação 5 MB e 500 rotas. Senha 10–128; trocá-la encerra as outras sessões, e `PUT /me` devolve um token novo. Na atualização, todos entram de novo uma vez. Cadastro só com `ALLOW_REGISTRATION=true`. Limite de tentativas de login como hoje.
+Limites: nome 100, descrição 500, caminho 2048, corpo da resposta 1 MB, atraso 0–30000 ms, código 200–599, 50 respostas por rota, 50 MB de respostas por projeto (`TOO_LARGE`; projeto antigo acima disso continua respondendo e só não cresce), importação 5 MB e 500 rotas. Chamadas em atraso ao mesmo tempo: 100 por projeto e 500 no servidor; além disso, 429 `RATE_LIMITED`. Senha de 10 caracteres a 72 bytes; trocá-la encerra as outras sessões, e `PUT /me` devolve um token novo. Na atualização, todos entram de novo uma vez. Cadastro só com `ALLOW_REGISTRATION=true`. Login: 10 tentativas erradas por IP a cada 15 minutos; acertar não apaga as erradas.
 
 `callCount24h` conta só o que está guardado (500 por projeto): de 500 para cima, a tela mostra "500+". `limit` de chamadas vai até 100. Até 20 transmissões ao vivo por projeto.
 

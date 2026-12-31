@@ -23,6 +23,7 @@ test('só as origens permitidas usam a API', async t => {
 
 test('segredo de sessão é obrigatório em produção e o cadastro nasce fechado', () => {
   assert.throws(() => readConfig({ NODE_ENV: 'production' }), /JWT_SECRET/);
+  assert.throws(() => readConfig({ NODE_ENV: 'production', JWT_SECRET: 'change-me' }), /example value/);
   const config = readConfig({ NODE_ENV: 'production', JWT_SECRET: 'x', ALLOWED_ORIGINS: 'http://a, http://b' });
   assert.deepEqual(config, { jwtSecret: 'x', allowedOrigins: ['http://a', 'http://b'], registrationOpen: false });
   assert.equal(readConfig({ JWT_SECRET: 'x', ALLOW_REGISTRATION: 'true' }).registrationOpen, true);

@@ -60,6 +60,7 @@ server {
     ssl_certificate_key /caminho/key.pem;
 
     client_max_body_size 12m;                          # importação de arquivos
+    add_header Strict-Transport-Security "max-age=31536000";   # só depois de o HTTPS funcionar
     proxy_http_version 1.1;
     proxy_set_header Host              $host;
     proxy_set_header X-Real-IP         $remote_addr;
@@ -161,7 +162,7 @@ O segundo comando apaga o banco atual. Já `docker compose down -v` apaga tudo: 
 Para quem esqueceu a senha e tem acesso ao servidor. Troque `SEU_USUARIO`:
 
 ```bash
-read -rsp 'Senha nova (10 a 128 caracteres): ' s; echo
+read -rsp 'Senha nova (10 a 72 caracteres): ' s; echo
 h=$(printf %s "$s" | docker compose exec -T backend node -e "process.stdin.once('data', d => console.log(require('bcrypt').hashSync(String(d), 10)))")
 echo "UPDATE \"User\" SET password = '$h' WHERE login = 'SEU_USUARIO';" | docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
 ```
@@ -173,6 +174,7 @@ echo "UPDATE \"User\" SET password = '$h' WHERE login = 'SEU_USUARIO';" | docker
 | O que aparece | O que fazer |
 |---|---|
 | `port is already allocated` | Mude `PORTA` no `.env` e suba de novo. |
+| `JWT_SECRET is still the example value` | Ponha no `.env` o resultado de `openssl rand -hex 32`. |
 | `Origin not allowed` | `ORIGEM` (ou `ALLOWED_ORIGINS`) não é o endereço aberto no navegador. |
 | `Registration is closed` | Ponha `ALLOW_REGISTRATION=true` e rode `docker compose up -d`. |
 | `Request Entity Too Large` ou falha ao importar arquivo grande | Falta `client_max_body_size 12m` no seu proxy. |

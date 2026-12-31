@@ -18,6 +18,7 @@ import { transferRoutes } from './transfer.js';
 export function createApp(prisma: PrismaClient, config: Config) {
   const app = express();
   app.set('trust proxy', 1);
+  app.disable('x-powered-by');
 
   const limits = {
     login: new RateLimiter(10, 15 * 60 * 1000),

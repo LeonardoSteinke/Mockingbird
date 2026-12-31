@@ -34,15 +34,30 @@ test('entrada inválida aponta o campo', async t => {
   assert.equal((await call('POST', '/login', { login: 'a\0', password: 'x' })).body.field, 'login');
 });
 
-test('muitas tentativas de login são barradas, e acertar zera a conta', async t => {
+test('muitas tentativas de login são barradas, e acertar não apaga as erradas', async t => {
   const { call } = await startApi(t);
   await call('POST', '/register', account);
   const attempt = (password: string) => call('POST', '/login', { login: 'ana', password });
   for (let i = 0; i < 9; i++) await attempt('errada');
   assert.equal((await attempt(PASSWORD)).status, 200);
-  for (let i = 0; i < 10; i++) assert.equal((await attempt('errada')).status, 401);
+  assert.equal((await attempt('errada')).status, 401);
   const blocked = await attempt(PASSWORD);
   assert.deepEqual([blocked.status, blocked.body.code], [429, 'RATE_LIMITED']);
+});
+
+test('acertar a senha não gasta tentativas', async t => {
+  const { call } = await startApi(t);
+  await call('POST', '/register', account);
+  for (let i = 0; i < 12; i++)
+    assert.equal((await call('POST', '/login', { login: 'ana', password: PASSWORD })).status, 200);
+});
+
+test('senha nova cabe inteira no bcrypt: até 72 bytes', async t => {
+  const { call } = await startApi(t);
+  const register = (login: string, password: string) => call('POST', '/register', { ...account, login, password });
+  assert.equal((await register('justa', 'x'.repeat(72))).status, 201);
+  assert.equal((await register('longa', 'x'.repeat(73))).body.field, 'password');
+  assert.equal((await register('acento', 'é'.repeat(37))).body.field, 'password');
 });
 
 test('nome e senha mudam; a senha exige a atual', async t => {
