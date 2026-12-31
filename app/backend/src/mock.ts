@@ -35,7 +35,7 @@ function authError(route: Endpoint, header: string | undefined): string | null {
   }
   if (route.authType === 'basic') {
     if (!header?.startsWith('Basic ')) return 'Basic authentication required';
-    const credentials = Buffer.from(header.slice(6), 'base64').toString('ascii');
+    const credentials = Buffer.from(header.slice(6), 'base64').toString('utf8');
     return credentials === route.authValue ? null : 'Invalid credentials';
   }
   return null;

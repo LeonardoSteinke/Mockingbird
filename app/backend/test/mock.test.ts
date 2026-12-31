@@ -89,6 +89,9 @@ test('autenticação da rota', async t => {
   assert.deepEqual(await Promise.all([status('/b'), status('/b', 'Bearer x'), status('/b', 'Bearer abc')]), [401, 401, 200]);
   const basic = `Basic ${Buffer.from('ana:123').toString('base64')}`;
   assert.deepEqual(await Promise.all([status('/c'), status('/c', 'Bearer abc'), status('/c', basic)]), [401, 401, 200]);
+
+  await route({ path: '/acento', authType: 'basic', authValue: 'joão:sé' });
+  assert.equal(await status('/acento', `Basic ${Buffer.from('joão:sé').toString('base64')}`), 200);
   assert.equal(await status('/vazia', 'Basic ='), 401);
 });
 
