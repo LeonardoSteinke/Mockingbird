@@ -1,64 +1,33 @@
-FROM node:24-slim AS development
+FROM node:24-slim AS base
 
+# O motor de migração do Prisma precisa do OpenSSL
 RUN apt-get update -y \
 	&& apt-get install -y openssl ca-certificates \
 	&& rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-
 COPY package*.json ./
+
+FROM base AS build
+
 RUN npm ci
-
+COPY tsconfig.json prisma.config.ts ./
 COPY prisma ./prisma
-COPY prisma.config.ts ./
-COPY scripts ./scripts
-
-COPY tsconfig.json ./
-
-EXPOSE 3000
-
-CMD ["sh", "-c", "node scripts/prepare-schema.js && npx prisma generate && npx prisma db push && npm run dev"]
-
-FROM node:24-slim AS build
-
-RUN apt-get update -y \
-	&& apt-get install -y openssl ca-certificates \
-	&& rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
-
-COPY package*.json ./
-RUN npm ci
-
-COPY prisma ./prisma
-COPY prisma.config.ts ./
-COPY scripts ./scripts
-COPY tsconfig.json ./
 COPY src ./src
-
-ENV DATABASE_URL=postgresql://mockingbird:mockingbird@localhost:5432/mockingbird?schema=public
-RUN node scripts/prepare-schema.js
-RUN npx prisma generate
+# A URL só escolhe o tipo do banco; nada se conecta durante o build
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate
 RUN npm run build
 
-FROM node:24-slim AS production
+FROM base AS production
 
-RUN apt-get update -y \
-	&& apt-get install -y openssl ca-certificates \
-	&& rm -rf /var/lib/apt/lists/*
-
-WORKDIR /app
 ENV NODE_ENV=production
-
-COPY package*.json ./
 RUN npm ci --omit=dev
-
-COPY prisma ./prisma
 COPY prisma.config.ts ./
+COPY prisma ./prisma
 RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate
 COPY --from=build /app/dist ./dist
 
 USER node
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && exec node dist/server.js"]

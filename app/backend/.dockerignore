@@ -1,7 +1,9 @@
 node_modules
 dist
+test
+scripts
+prisma/*.db*
+prisma/schema.sqlite.prisma
 .env
-.env.local
-.env.docker
+.env.*
 *.log
-npm-debug.log*
