@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useTexts } from '../i18n'
 import { session } from '../lib/session'
+import { local } from '../lib/storage'
 
 const client = import.meta.env.VITE_ADSENSE_CLIENT
 const slot = import.meta.env.VITE_ADSENSE_LOGIN_SLOT
@@ -19,8 +20,9 @@ export default function AdSense() {
       document.head.appendChild(script)
     }
     if (slot) (window.adsbygoogle ??= []).push({})
-    // O script de fora não pode seguir na página de quem entrou: só recarregar o tira de lá
-    return () => { if (session.get()) location.reload() }
+    // O script de fora não pode seguir na página de quem entrou: só recarregar o tira de lá.
+    // Com o armazenamento bloqueado, recarregar perderia a sessão, e ninguém conseguiria entrar.
+    return () => { if (session.get() && local.get('token')) location.reload() }
   }, [])
   if (!client || !slot) return null
   return (
