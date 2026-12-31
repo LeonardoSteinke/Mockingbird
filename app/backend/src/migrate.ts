@@ -41,9 +41,11 @@ async function migrate(): Promise<boolean> {
       + ' Nothing was changed automatically: see the error above and restore a backup if needed.');
     return false;
   }
-  console.log(`Migration ${ATOMIC} was interrupted: ${state.complete ? 'it had finished' : 'trying again'}`);
+  // Pode ter sido interrompida ou estar rodando em outra instância; neste caso o Prisma, que usa uma trava, recusa
+  console.log(`Migration ${ATOMIC} is not recorded as finished: ${state.complete ? 'marking it as applied' : 'trying again'}`);
   if (prismaCli('resolve', state.complete ? '--applied' : '--rolled-back', ATOMIC) && prismaCli('deploy')) return true;
-  console.error(`Database migration ${ATOMIC} failed again. The data is as it was before it: see the error above.`);
+  console.error(`Could not complete migration ${ATOMIC}: see the error above. Another instance may still be running it`
+    + ' (wait for it and start again), or it may have failed.');
   return false;
 }
 

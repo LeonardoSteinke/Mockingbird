@@ -122,6 +122,22 @@ test('migração que terminou sem conseguir anotar o fim é reconhecida', { skip
   await assertMigrated();
 });
 
+test('com outra instância migrando, a segunda desiste sem mexer em nada nem afirmar o que não sabe', { skip }, async t => {
+  const { db, start, values, assertMigrated } = await legacyDatabase(t);
+  await db.query('BEGIN; LOCK TABLE "Endpoint" IN ACCESS SHARE MODE');
+  const first = start();
+  const waiting = `SELECT 1 FROM pg_locks WHERE NOT granted AND locktype = 'relation' AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`;
+  while (first.child.exitCode === null && (await values(waiting)).length === 0) await setTimeout(50);
+  const { code, output } = await start().done;
+  assert.equal(code, 1);
+  assert.match(output, /Another instance may still be running it/);
+  assert.doesNotMatch(output, /failed again|was interrupted|data is as it was/);
+  await db.query('COMMIT');
+  assert.equal((await first.done).code, 0);
+  assert.deepEqual(await values('SELECT 1 FROM "_prisma_migrations" WHERE "finished_at" IS NULL OR "rolled_back_at" IS NOT NULL'), []);
+  await assertMigrated();
+});
+
 test('falha em outra migração não é resolvida sozinha', { skip }, async t => {
   const { start, db, newColumns } = await legacyDatabase(t);
   await db.query(`UPDATE "_prisma_migrations" SET "finished_at" = NULL WHERE "migration_name" = '20260131225610_add_user'`);
