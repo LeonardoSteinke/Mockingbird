@@ -75,11 +75,13 @@ sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/; s/^POSTGRES_PASSWO
 docker compose up -d --build
 ```
 
+No macOS, troque `sed -i` por `sed -i ''`. Se preferir, edite o `.env` à mão: [o que é cada linha](docs/INSTALACAO.md#configuração).
+
 Abra `http://localhost:5173`, crie a conta e depois [feche o cadastro](docs/INSTALACAO.md#primeiro-acesso).
 
 ## Bom saber
 
-- **O endereço do mock é público** para quem tiver o token do projeto. Não ponha dados reais nas respostas. Se ele vazar, troque o endereço nas configurações do projeto. Já o histórico de chamadas só aparece para o dono, com login.
+- **O endereço do mock é público** para quem tiver o token do projeto. Não ponha dados reais nas respostas. Se esse endereço vazar, troque-o nas configurações do projeto. Já o histórico de chamadas só aparece para o dono, com login.
 - **O histórico esconde senhas só nos cabeçalhos mais comuns** (`Authorization`, `Cookie`, `X-Api-Key`). O que vier no endereço ou no corpo fica legível.
 - **Alguns cabeçalhos são bloqueados** nas respostas, como `Set-Cookie`, porque os mocks usam o mesmo domínio do app.
 - **Limites:** 1 MB por resposta, 50 MB por projeto e arquivos de importação de até 5 MB.

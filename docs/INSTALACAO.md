@@ -14,7 +14,7 @@ sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/; s/^POSTGRES_PASSWO
 docker compose up -d --build
 ```
 
-A linha do `sed` cria a chave das sessões e a senha do banco, e abre o cadastro. Se `openssl` ou `sed` não estiverem disponíveis, edite o `.env` à mão.
+A linha do `sed` cria a chave das sessões e a senha do banco, e abre o cadastro. No macOS, troque `sed -i` por `sed -i ''`. Se `openssl` ou `sed` não estiverem disponíveis, edite o `.env` à mão.
 
 ## Primeiro acesso
 
@@ -134,6 +134,8 @@ docker compose start backend
 ```
 
 O que foi criado depois do backup se perde.
+
+Para atualizar de novo mais tarde, rode `git checkout main` antes do `git pull`.
 
 ## Backup e restauração
 
