@@ -1,12 +1,15 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { Redirect, Route, Router, Switch } from 'wouter'
+import { DialogHost } from './components/Dialog'
 import { Toasts } from './components/feedback'
 import { api } from './lib/api'
 import { queryClient } from './lib/queryClient'
 import { useAppLocation } from './lib/router'
 import { session } from './lib/session'
 import { useStore } from './lib/store'
+import { NotFound } from './pages/NotFound'
+import { Projects } from './pages/Projects'
 import { SignIn } from './pages/SignIn'
 
 export function App() {
@@ -14,6 +17,7 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <Router hook={useAppLocation}>
         <Screens />
+        <DialogHost />
       </Router>
       <Toasts />
     </QueryClientProvider>
@@ -38,8 +42,9 @@ function Screens() {
   }
   return (
     <Switch>
-      <Route path="/projects"><button type="button" onClick={session.end}>{session.get()?.user?.name}</button></Route>
-      <Route><Redirect to="/projects" replace /></Route>
+      <Route path="/projects"><Projects /></Route>
+      {['/', '/login', '/register', '/auth'].map(path => <Route key={path} path={path}><Redirect to="/projects" replace /></Route>)}
+      <Route><NotFound /></Route>
     </Switch>
   )
 }

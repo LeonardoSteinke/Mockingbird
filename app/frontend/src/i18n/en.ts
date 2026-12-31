@@ -92,6 +92,7 @@ export const en: Texts = {
     lastCall: 'Last call',
     noCalls: 'No calls',
     routeCount: n => plural(n, 'route', 'routes'),
+    callUnit: n => (n === 1 ? 'call in 24 h' : 'calls in 24 h'),
     last: 'Last',
     emptyTitle: 'No projects yet',
     emptyText: 'A project groups the routes of one API and gets its own address. Point your app at that address and choose what each route responds.',

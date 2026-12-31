@@ -24,12 +24,14 @@ export function createNavigation(host: Host) {
   let undoing = false
   if (indexOf(history.state) === null) history.replaceState({ i: index }, '')
 
-  function navigate(to: string, options: { replace?: boolean } = {}) {
-    if (to === path.get()) return
+  /** `then` roda só depois de a saída ser aceita. */
+  function navigate(to: string, options: { replace?: boolean; then?: () => void } = {}) {
+    if (to === path.get()) return options.then?.()
     if (guard?.blocks(to)) return guard.ask(() => navigate(to, options))
     if (options.replace) history.replaceState({ i: index }, '', to)
     else history.pushState({ i: ++index }, '', to)
     path.set(to)
+    options.then?.()
   }
 
   host.addEventListener('popstate', event => {

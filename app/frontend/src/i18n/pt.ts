@@ -98,6 +98,7 @@ export const pt = {
     lastCall: 'Última chamada',
     noCalls: 'Nenhuma chamada',
     routeCount: (n: number) => plural(n, 'rota', 'rotas'),
+    callUnit: (n: number): string => (n === 1 ? 'chamada em 24 h' : 'chamadas em 24 h'),
     last: 'Última',
     emptyTitle: 'Nenhum projeto ainda',
     emptyText: 'Um projeto reúne as rotas de uma API e ganha um endereço só dele. Aponte seu aplicativo para esse endereço e escolha o que cada rota responde.',
