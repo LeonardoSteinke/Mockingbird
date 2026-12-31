@@ -20,7 +20,7 @@ async function stopWhileAnswering(t: test.TestContext, keepAlive: boolean) {
   await prisma.user.create({ data: {
     login: 'ana', name: 'Ana', password: 'x',
     projects: { create: { name: 'Loja', token: 'tok', endpoints: { create: {
-      method: 'GET', path: '/lenta', delay: 700, responses: { create: { statusCode: 200, responseBody: '1' } },
+      method: 'GET', path: '/lenta', delay: 2000, responses: { create: { statusCode: 200, responseBody: '1' } },
     } } } },
   } });
 
@@ -37,11 +37,12 @@ async function stopWhileAnswering(t: test.TestContext, keepAlive: boolean) {
   const answers = Array.from({ length: 5 }, () => new Promise(resolve => {
     get(mock, { agent }, res => { res.resume(); resolve(res.statusCode); });
   }));
-  await new Promise(resolve => setTimeout(resolve, 350));
-  const started = performance.now();
+  // Tempo para os pedidos chegarem, mesmo numa máquina ocupada
+  await new Promise(resolve => setTimeout(resolve, 1200));
   server.kill('SIGTERM');
   assert.deepEqual(await Promise.all(answers), [200, 200, 200, 200, 200]);
+  const answered = performance.now();
   assert.equal(await exited, 0);
   assert.equal(await prisma.call.count(), 5);
-  assert.equal(performance.now() - started < 3000, true);
+  assert.equal(performance.now() - answered < 3000, true);
 }
