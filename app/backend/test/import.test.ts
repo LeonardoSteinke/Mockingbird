@@ -224,3 +224,26 @@ test('importa 500 rotas de uma vez', async t => {
   assert.equal(routes[499].path, '/r499/:id');
   assert.equal(routes[499].responses[0].id, routes[499].activeResponseId);
 });
+
+test('nome antigo longo demais é cortado; o que não cabe nas regras aparece como pulado', () => {
+  const route = (extra: object) => ({ method: 'GET', path: '/a', responses: [{ statusCode: 200, body: '1' }], ...extra });
+  const { routes, skipped } = parseImport(JSON.stringify({ mockingbird: 1, routes: [
+    route({ name: ` ${'n'.repeat(150)}` }),
+    route({ path: '/b', responses: [{ statusCode: 100, body: '' }] }),
+    route({ path: '/c?d=1' }),
+  ] }));
+  assert.deepEqual(routes.map(({ path, name }) => [path, name]), [['/a', 'n'.repeat(100)]]);
+  assert.deepEqual(skipped.map(({ path, reason }) => [path, reason]), [['/b', 'INVALID_ROUTE'], ['/c?d=1', 'INVALID_ROUTE']]);
+});
+
+test('caminho enorme no OpenAPI não prende o servidor, e tipo inválido vira JSON', () => {
+  const started = performance.now();
+  const huge = `/{a}${'_'.repeat(300_000)}x`;
+  const { routes, skipped } = parseImport(api({
+    [huge]: { get: {} },
+    '/tipo': { get: { responses: { 200: { description: '', content: { 'text/html, x': { example: 'oi' } } } } } },
+  }));
+  assert.equal(performance.now() - started < 1000, true);
+  assert.deepEqual(skipped.map(({ path, reason }) => [path.length <= 2049, reason]), [[true, 'INVALID_ROUTE']]);
+  assert.deepEqual(routes.map(({ path, headers }) => [path, headers]), [['/tipo', {}]]);
+});

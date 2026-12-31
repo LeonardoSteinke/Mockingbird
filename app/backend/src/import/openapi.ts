@@ -1,5 +1,5 @@
-import { validateHeaderValue } from 'node:http';
 import type { ApiError } from '../errors.js';
+import { headerProblem } from '../mockHeaders.js';
 import { MAX_BODY_BYTES, MAX_RESPONSES } from '../schemas.js';
 import { Budget, copyExample, sampleFromSchema } from './sample.js';
 import { isObject, type JsonObject } from './parse.js';
@@ -38,6 +38,8 @@ const firstLine = (value: unknown) =>
 
 /** `{id}` vira `:id`. Trecho misto, como `{nome}.json`, vira um parâmetro inteiro. */
 function toPath(path: string): string {
+  // Longo demais para ser rota: segue assim, para aparecer como pulado, sem gastar tempo com ele
+  if (path.length > 2048) return path.slice(0, 2049);
   return path.split('/').map(segment => {
     if (!/\{[^{}]*\}/.test(segment)) return segment;
     const name = segment.replace(/[^\p{L}\p{N}_-]+/gu, '_').replace(/^_+|_+$/g, '');
@@ -100,12 +102,8 @@ function readOperation(reader: Reader, method: string, path: string, operation: 
   const mediaType = responses[activeIndex]!.sample.mediaType;
   const headers: Record<string, string> = {};
   if (mediaType && mediaType !== 'application/json' && !mediaType.includes('*')) {
-    try {
-      validateHeaderValue('Content-Type', mediaType);
-      headers['Content-Type'] = mediaType;
-    } catch {
-      // Tipo impossível de enviar: segue como JSON
-    }
+    // Tipo impossível de enviar: segue como JSON
+    if (!headerProblem('Content-Type', mediaType)) headers['Content-Type'] = mediaType;
   }
   const routeIsJson = !headers['Content-Type'] || isJsonType(headers['Content-Type']);
   return {

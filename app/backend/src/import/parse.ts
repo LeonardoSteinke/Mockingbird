@@ -61,7 +61,8 @@ export function parseImport(content: string): ParsedImport {
     candidates = native.data.routes.map(route => ({
       method: isObject(route) ? limitText(route.method, 20) : '',
       path: isObject(route) ? limitText(route.path, 2048) : '',
-      route,
+      // Rotas antigas podem ter nome maior que o limite de hoje
+      route: isObject(route) && typeof route.name === 'string' ? { ...route, name: limitText(route.name, 100) } : route,
     }));
   } else if (/^3\.[01](\.|$)/.test(String(file.openapi))) {
     try {
