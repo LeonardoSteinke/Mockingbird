@@ -54,8 +54,9 @@ function Name({ user }: { user: User }) {
       <ShortField
         id="account-name" label={t.account.name} maxLength={100} autoComplete="name" value={user.name} check={text => (text.trim() ? null : t.invalid.userName)}
         save={async text => {
+          const asked = session.get()?.token
           const saved = await api.updateMe({ name: text.trim() })
-          session.start(saved)
+          session.renew(asked, saved)
           return saved.user.name
         }}
         explain={error => fieldText(t, error, { name: 'userName' })}
@@ -81,10 +82,13 @@ function Password() {
   const t = useTexts()
   const { form, errors, fail, clear } = useFormErrors<'current' | 'next'>()
   const change = useMutation({
-    mutationFn: api.updateMe,
-    onSuccess(saved) {
+    mutationFn: async (input: { currentPassword: string; newPassword: string }) => {
+      const asked = session.get()?.token
       // Trocar a senha encerra as outras sessões; esta segue com o token novo
-      session.start(saved)
+      return session.renew(asked, await api.updateMe(input))
+    },
+    onSuccess(stayed) {
+      if (!stayed) return
       form.current?.reset()
       notify(t.account.passwordChanged)
     },

@@ -1,5 +1,6 @@
-import { useEffect, useEffectEvent, useState, type ComponentProps } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type ComponentProps } from 'react'
 import { useTexts } from '../i18n'
+import { holdAccount } from '../lib/session'
 import { announce, notify } from '../lib/toast'
 import { unsavedFields } from '../lib/unsaved'
 import { Field } from './fields'
@@ -27,18 +28,28 @@ export function ShortField({ value, check, save, explain, error: outerError, ...
     if (text === saved) setText(value)
   }
   const dirty = text !== value
+  /** O texto que está a caminho do servidor. */
+  const sending = useRef<string | null>(null)
+  const gone = useRef(false)
+  const lost = (reason: string) => notify(`${field.label}: ${reason}`, { error: true })
 
   async function commit() {
     if (!dirty) return setError(null)
     const problem = check?.(text) ?? null
     if (problem) return setError(problem)
+    if (sending.current === text) return
+    sending.current = text
+    const still = holdAccount()
     try {
       const result = await save(text)
       setText(now => (now === text ? result : now))
       setError(null)
       announce(t.route.saved(field.label))
     } catch (reason) {
-      setError(explain(reason, text))
+      if (!gone.current) setError(explain(reason, text))
+      else if (still()) lost(explain(reason, text))
+    } finally {
+      if (sending.current === text) sending.current = null
     }
   }
 
@@ -50,13 +61,17 @@ export function ShortField({ value, check, save, explain, error: outerError, ...
 
   // O Voltar do navegador tira o campo da tela sem passar pelo blur
   const leave = useEffectEvent(() => {
-    if (!dirty) return
-    const lost = (reason: string) => notify(`${field.label}: ${reason}`, { error: true })
+    gone.current = true
+    if (!dirty || sending.current === text) return
+    const still = holdAccount()
     const problem = check?.(text)
     if (problem) lost(problem)
-    else save(text).catch(reason => lost(explain(reason, text)))
+    else save(text).catch(reason => { if (still()) lost(explain(reason, text)) })
   })
-  useEffect(() => () => leave(), [])
+  useEffect(() => {
+    gone.current = false
+    return () => leave()
+  }, [])
 
   return (
     <Field

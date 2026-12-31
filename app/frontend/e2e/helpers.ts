@@ -43,3 +43,22 @@ export async function type(page: Page, text: string) {
   await page.keyboard.press('Control+End')
   await page.keyboard.type(text)
 }
+
+/** O servidor atende o pedido, mas a resposta só chega à página quando o teste mandar. */
+export async function holdAnswer(page: Page, url: string, method: string) {
+  let answer = () => {}
+  let arrived = () => {}
+  const asked = new Promise<void>(resolve => { arrived = resolve })
+  const held = new Promise<void>(resolve => { answer = resolve })
+  await page.route(url, async route => {
+    const request = route.request()
+    if (request.method() !== method) return route.fallback()
+    const { authorization = '', 'content-type': type = 'application/json' } = request.headers()
+    const response = await fetch(request.url().replace(/^.*?\/api/, API), { method, headers: { authorization, 'content-type': type }, body: request.postData() })
+    const body = await response.text()
+    arrived()
+    await held
+    await route.fulfill({ status: response.status, contentType: 'application/json', body })
+  })
+  return { asked, answer: () => answer() }
+}

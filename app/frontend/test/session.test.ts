@@ -12,7 +12,7 @@ saved.set('token', 'antigo.jwt.x')
 saved.set('user', '{"id":7,"login":"ana","name":"Ana"}')
 
 const { api, ApiError, mockAddress } = await import('../src/lib/api')
-const { expired, session } = await import('../src/lib/session')
+const { expired, holdAccount, onAccountLeft, session } = await import('../src/lib/session')
 
 const realFetch = globalThis.fetch
 let requests: { url: string; init: RequestInit }[] = []
@@ -76,4 +76,31 @@ test('401 encerra a sessão e limpa o navegador', async () => {
 
 test('endereço do mock é absoluto e protege o token', () => {
   assert.equal(mockAddress('a b/c'), 'http://localhost:3000/mock/a%20b%2Fc')
+})
+
+test('resposta atrasada não ressuscita a sessão nem entra na conta seguinte', () => {
+  const ana = { token: 'ana.1', user: { id: 7, login: 'ana', name: 'Ana' } }
+  const bia = { token: 'bia.1', user: { id: 8, login: 'bia', name: 'Bia' } }
+  session.start(ana)
+  assert.equal(session.renew('ana.1', { ...ana, token: 'ana.2' }), true)
+  session.end()
+  assert.equal(session.renew('ana.2', ana), false)
+  assert.equal(session.get(), null)
+  session.start(bia)
+  assert.equal(session.renew('ana.2', ana), false)
+  assert.equal(session.get()?.token, 'bia.1')
+})
+
+test('avisa quando a conta sai ou muda, e não quando só o token muda', () => {
+  const ana = { token: 'ana.1', user: { id: 7, login: 'ana', name: 'Ana' } }
+  session.start(ana)
+  let left = 0
+  onAccountLeft(() => { left++ })
+  const still = holdAccount()
+  session.start({ ...ana, token: 'ana.2' })
+  assert.deepEqual([left, still()], [0, true])
+  session.start({ token: 'bia.1', user: { id: 8, login: 'bia', name: 'Bia' } })
+  assert.deepEqual([left, still()], [1, false])
+  session.end()
+  assert.equal(left, 2)
 })

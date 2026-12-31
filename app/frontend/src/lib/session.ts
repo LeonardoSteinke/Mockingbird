@@ -33,10 +33,11 @@ export const session = {
     store.set({ token, user })
   },
 
-  /** Os dados da conta foram relidos do servidor. */
-  refresh(user: User) {
-    const current = store.get()
-    if (current) session.start({ token: current.token, user })
+  /** Resposta a um pedido feito com `asked`; falso se a pessoa já saiu ou trocou de conta. */
+  renew(asked: string | undefined, saved: Session): boolean {
+    if (!asked || store.get()?.token !== asked) return false
+    session.start(saved)
+    return true
   },
 
   end() {
@@ -51,6 +52,24 @@ export const session = {
     expired.set(true)
     session.end()
   },
+}
+
+/** Diz mais tarde se a conta ainda é a de agora: o que demorou não pode valer para a próxima. */
+export function holdAccount(): () => boolean {
+  const before = store.get()
+  return () => {
+    const now = store.get()
+    return !!before && !!now && (now.token === before.token || (!!now.user && now.user.id === before.user?.id))
+  }
+}
+
+/** Avisa quando a sessão termina ou muda de conta, por qualquer caminho. */
+export function onAccountLeft(listener: () => void) {
+  let same = holdAccount()
+  store.subscribe(() => {
+    if (!same()) listener()
+    same = holdAccount()
+  })
 }
 
 /** Entrar ou sair em outra aba vale para esta. */

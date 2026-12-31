@@ -44,7 +44,7 @@ function Screens() {
   useEffect(() => { if (userId) openDrafts(userId) }, [userId])
   // A sessão guardada pode ter vencido, ou o nome ter mudado em outro aparelho
   useEffect(() => {
-    if (token) api.me().then(session.refresh, () => {})
+    if (token) api.me().then(user => session.renew(token, { token, user }), () => {})
   }, [token])
 
   useKeys(event => {

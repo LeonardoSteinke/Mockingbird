@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { API, enter, focused } from './helpers'
+import { expect, test, type Page } from '@playwright/test'
+import { API, enter, focused, holdAnswer, openRoute } from './helpers'
 import { seed } from './seed'
 
 test('criar conta já entra; faltando algo, o foco vai ao campo', async ({ page }) => {
@@ -79,4 +79,43 @@ test('trocar a senha mantém esta sessão e encerra as outras', async ({ page, b
   await other.reload()
   await expect(other.getByText('Sua sessão terminou. Entre de novo.')).toBeVisible()
   await other.close()
+})
+
+for (const [name, act] of [
+  ['o nome', async (page: Page) => { await page.locator('#account-name').fill('Outro nome'); await page.locator('#account-name').press('Enter') }],
+  ['a senha', async (page: Page, password: string) => { await page.getByLabel('Senha atual').fill(password); await page.getByLabel('Senha nova').fill('outra-senha-boa'); await page.keyboard.press('Enter') }],
+] as const) {
+  test(`sair com ${name} ainda indo para o servidor não desfaz a saída`, async ({ page }) => {
+    const data = await enter(page, () => '/account')
+    await expect(page.locator('#account-name')).toHaveValue('Ana Souza')
+    const { asked, answer } = await holdAnswer(page, '**/api/me', 'PUT')
+    await act(page, data.password)
+    await asked
+    await page.getByRole('button', { name: 'Sair' }).click()
+    await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible()
+    answer()
+    await page.waitForTimeout(500)
+    await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible()
+    await expect(page.locator('.aviso')).toHaveCount(0)
+    expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull()
+  })
+}
+
+test('avisos e desfazeres não passam para a próxima conta', async ({ page }) => {
+  const next = await seed(API, `bia${Date.now().toString(36)}`)
+  await openRoute(page, 0)
+  await page.getByRole('button', { name: 'Apagar resposta' }).click()
+  await expect(page.locator('.aviso')).toContainText('Resposta apagada')
+  const { asked, answer } = await holdAnswer(page, '**/api/responses/*', 'DELETE')
+  await page.getByRole('button', { name: 'Apagar resposta' }).click()
+  await asked
+  await page.getByRole('button', { name: 'Conta e ajuda' }).click()
+  await page.getByRole('menuitem', { name: 'Sair' }).click()
+  await page.locator('#login').fill(next.login)
+  await page.locator('#password').fill(next.password)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('link', { name: /Loja virtual/ })).toBeVisible()
+  answer()
+  await page.waitForTimeout(500)
+  await expect(page.locator('.aviso')).toHaveCount(0)
 })
