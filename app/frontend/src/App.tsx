@@ -13,6 +13,7 @@ import { NotFound } from './pages/NotFound'
 import { Projects } from './pages/Projects'
 import { SignIn } from './pages/SignIn'
 
+const Account = lazy(() => import('./pages/Account'))
 const ProjectPage = lazy(() => import('./pages/project/ProjectPage'))
 const ProjectSettings = lazy(() => import('./pages/project/ProjectSettings'))
 
@@ -49,6 +50,7 @@ function Screens() {
   }
   return (
     <Switch>
+      <Route path="/account"><Suspense><Account /></Suspense></Route>
       <Route path="/projects"><Projects /></Route>
       <Route path="/project/:id/route/:routeId">{params => <Project id={params.id} routeId={params.routeId} />}</Route>
       <Route path="/project/:id/settings">
