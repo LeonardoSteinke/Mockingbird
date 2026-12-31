@@ -20,7 +20,7 @@ import { createResponse, createRoute, openRoute, useProject, useRoutes } from '.
 import { notify } from '../../lib/toast'
 import { useStore } from '../../lib/store'
 import { onlyRoute, openCall, rail, resetRoute, resetWorkspace, seenCall } from '../../lib/workspace'
-import { useShortcuts } from './shortcuts'
+import { useProjectKeys } from './shortcuts'
 import { NotFound } from '../NotFound'
 import { CallDetail } from './CallDetail'
 import { CallList } from './Calls'
@@ -93,7 +93,7 @@ function Workspace({ project, routes, routeId }: { project: Project; routes: Rou
 
   useUnsavedGuard(project.id, routes, open)
   usePreloadedEditor()
-  useShortcuts(open)
+  useProjectKeys(project.id, routes, open)
 
   const list = <RouteList project={project} address={address} routes={routes} openId={open?.id ?? null} />
   const center = open

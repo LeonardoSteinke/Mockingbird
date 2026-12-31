@@ -48,3 +48,9 @@ export function showRail(name: 'routes' | 'calls') {
 export function showRoutes() {
   if (currentLayout() !== 'mesa') showRail('routes')
 }
+
+export function showTest() {
+  showRoutes()
+  tab.set('test')
+  requestAnimationFrame(() => document.querySelector<HTMLElement>('#test-form input, #test-form textarea')?.focus())
+}

@@ -3,12 +3,17 @@ import { lazy, Suspense, useEffect } from 'react'
 import { Redirect, Route, Router, Switch } from 'wouter'
 import { DialogHost } from './components/Dialog'
 import { Toasts } from './components/feedback'
+import { Search } from './dialogs/Search'
+import { Shortcuts } from './dialogs/Shortcuts'
 import { api } from './lib/api'
+import { dialog, openDialog } from './lib/dialogs'
 import { openDrafts } from './lib/drafts'
 import { queryClient } from './lib/queryClient'
 import { useAppLocation } from './lib/router'
 import { session } from './lib/session'
+import { inField, isSingleKey, useKeys } from './lib/shortcuts'
 import { useStore } from './lib/store'
+import { runToastAction, toast } from './lib/toast'
 import { NotFound } from './pages/NotFound'
 import { Projects } from './pages/Projects'
 import { SignIn } from './pages/SignIn'
@@ -38,6 +43,23 @@ function Screens() {
   useEffect(() => {
     if (token) api.me().then(session.refresh, () => {})
   }, [token])
+
+  useKeys(event => {
+    if (!token) return
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+      const key = event.key.toLowerCase()
+      if (key === 'k') {
+        openDialog(<Search />, 'd-busca')
+        return true
+      }
+      if (key !== 'z' || dialog.get() || inField(event.target) || !toast.get()?.undo) return
+      runToastAction()
+      return true
+    }
+    if (event.key !== '?' || !isSingleKey(event)) return
+    openDialog(<Shortcuts />)
+    return true
+  })
 
   // Sem sessão, Entrar aparece no próprio endereço pedido: depois de entrar, a pessoa já está lá
   if (!token) {

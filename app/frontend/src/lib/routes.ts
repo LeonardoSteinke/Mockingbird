@@ -87,10 +87,11 @@ export function moveRoute(routes: Route[], id: number, to: number) {
   announce(t.position(labelOf(route), to + 1, routes.length))
 }
 
-/* ---------- Leitura ---------- */
+/* ---------- Leitura; id 0 quer dizer nenhum projeto ---------- */
 
 export function useProject(id: number) {
   return useQuery<Project>({
+    enabled: id > 0,
     queryKey: ['project', id],
     queryFn: ({ signal }) => api.project(id, signal),
     // A lista de projetos já tem tudo que o título precisa
@@ -100,7 +101,7 @@ export function useProject(id: number) {
 
 /** As rotas do servidor com as escolhas ainda não confirmadas por cima. */
 export function useRoutes(projectId: number) {
-  const query = useQuery({ queryKey: key(projectId), queryFn: ({ signal }) => api.routes(projectId, signal) })
+  const query = useQuery({ enabled: projectId > 0, queryKey: key(projectId), queryFn: ({ signal }) => api.routes(projectId, signal) })
   const active = useStore(switches.pending)
   const order = useStore(orders.pending).get(projectId)
   const routes = useMemo(() => {

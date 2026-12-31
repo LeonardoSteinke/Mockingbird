@@ -1,6 +1,7 @@
 import type { Route } from '../../lib/contract'
+import { plain } from '../../lib/text'
 
 export function matching(routes: Route[], text: string): Route[] {
-  const wanted = text.trim().toLowerCase()
-  return wanted ? routes.filter(route => `${route.method} ${route.path} ${route.name}`.toLowerCase().includes(wanted)) : routes
+  const wanted = plain(text.trim())
+  return wanted ? routes.filter(route => plain(`${route.method} ${route.path} ${route.name}`).includes(wanted)) : routes
 }
