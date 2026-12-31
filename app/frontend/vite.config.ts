@@ -13,6 +13,8 @@ const proxy = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Na raiz do repositório há outro react, trazido pelo prisma: com dois na página, nada desenha
+  resolve: { dedupe: ['react', 'react-dom'] },
   // As fontes ficam em arquivo próprio: embutidas no CSS, atrasariam o desenho
   build: { assetsInlineLimit: 0 },
   server: { host: true, proxy },
