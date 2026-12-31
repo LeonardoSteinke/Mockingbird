@@ -1,0 +1,215 @@
+import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
+import { texts } from '../i18n'
+import { api } from './api'
+import type { MockResponse, Project, ResponseInput, Route, RouteInput, RoutePatch } from './contract'
+import { errorText } from './errors'
+import { createLatest } from './latest'
+import { currentLayout } from './layout'
+import { queryClient } from './queryClient'
+import { navigate } from './router'
+import { serially } from './serial'
+import { useStore } from './store'
+import { announce, notify } from './toast'
+import { editing } from './workspace'
+
+const key = (projectId: number) => ['routes', projectId]
+const cached = (projectId: number) => queryClient.getQueryData<Route[]>(key(projectId)) ?? []
+
+/** Uma busca que saiu antes da escrita não pode chegar depois e desfazê-la na tela. */
+async function write(projectId: number, change: (routes: Route[]) => Route[]) {
+  await queryClient.cancelQueries({ queryKey: key(projectId) })
+  queryClient.setQueryData<Route[]>(key(projectId), routes => routes && change(routes))
+}
+const writeRoute = (route: Route) => write(route.projectId, routes =>
+  routes.some(({ id }) => id === route.id) ? routes.map(old => (old.id === route.id ? route : old)) : [...routes, route])
+const refetch = (projectId: number) => queryClient.invalidateQueries({ queryKey: key(projectId) })
+
+export const activeOf = (route: Route): MockResponse =>
+  route.responses.find(({ id }) => id === route.activeResponseId) ?? route.responses[0]!
+export const nameOf = (response: Pick<MockResponse, 'name'>) => response.name || texts().responses.untitled
+export const labelOf = (route: Pick<Route, 'method' | 'path'>) => `${route.method} ${route.path}`
+
+/* ---------- Troca da resposta ---------- */
+
+const switches = createLatest<number, { projectId: number; responseId: number }>({
+  send: (routeId, { projectId, responseId }) => serially(projectId, async () => writeRoute(await api.activate(routeId, responseId))),
+  failed(routeId, { projectId, responseId }) {
+    if (editing.get() === responseId) editing.set(null)
+    const route = cached(projectId).find(({ id }) => id === routeId)
+    if (route) notify(texts().responses.switchFailed(activeOf(route).statusCode), { error: true })
+    void refetch(projectId)
+  },
+})
+
+/** Muda na tela na hora; se o servidor recusar, volta e avisa. */
+export function switchTo(route: Route, response: MockResponse) {
+  if (response.id === route.activeResponseId) return
+  switches.push(route.id, { projectId: route.projectId, responseId: response.id })
+  editing.set(response.id)
+  announce(texts().responses.nowLive(response.statusCode, nameOf(response)))
+}
+
+/* ---------- Ordem das rotas ---------- */
+
+const orders = createLatest<number, number[]>({
+  send: (projectId, ids) => serially(projectId, async () => {
+    await api.orderRoutes(projectId, ids)
+    await write(projectId, routes => inOrder(routes, ids))
+  }),
+  failed(projectId) {
+    notify(texts().routes.orderFailed, { error: true })
+    void refetch(projectId)
+  },
+})
+
+function inOrder(routes: Route[], ids: number[]): Route[] {
+  const place = new Map(ids.map((id, i) => [id, i]))
+  return [...routes].sort((a, b) => (place.get(a.id) ?? ids.length) - (place.get(b.id) ?? ids.length))
+}
+
+export function moveRoute(routes: Route[], id: number, to: number) {
+  const from = routes.findIndex(route => route.id === id)
+  const route = routes[from]
+  const t = texts().routes
+  if (!route || from === to) return
+  if (to < 0 || to >= routes.length) return announce(to < 0 ? t.alreadyFirst : t.alreadyLast)
+  const ids = routes.map(item => item.id)
+  ids.splice(to, 0, ...ids.splice(from, 1))
+  orders.push(route.projectId, ids)
+  announce(t.position(labelOf(route), to + 1, routes.length))
+}
+
+/* ---------- Leitura ---------- */
+
+export function useProject(id: number) {
+  return useQuery<Project>({
+    queryKey: ['project', id],
+    queryFn: ({ signal }) => api.project(id, signal),
+    // A lista de projetos já tem tudo que o título precisa
+    placeholderData: () => queryClient.getQueryData<Project[]>(['projects'])?.find(project => project.id === id),
+  })
+}
+
+/** As rotas do servidor com as escolhas ainda não confirmadas por cima. */
+export function useRoutes(projectId: number) {
+  const query = useQuery({ queryKey: key(projectId), queryFn: ({ signal }) => api.routes(projectId, signal) })
+  const active = useStore(switches.pending)
+  const order = useStore(orders.pending).get(projectId)
+  const routes = useMemo(() => {
+    if (!query.data) return undefined
+    const shown = query.data.map(route => {
+      const wanted = active.get(route.id)?.responseId
+      return wanted !== undefined && route.responses.some(({ id }) => id === wanted) ? { ...route, activeResponseId: wanted } : route
+    })
+    return order ? inOrder(shown, order) : shown
+  }, [query.data, active, order])
+  return { ...query, routes }
+}
+
+/* ---------- Escritas ---------- */
+
+export const createRoute = (projectId: number, input: RouteInput) => serially(projectId, async () => {
+  const route = await api.createRoute(projectId, input)
+  await writeRoute(route)
+  return route
+})
+
+export const saveRoute = (route: Route, patch: RoutePatch) => serially(route.projectId, async () => {
+  const saved = await api.updateRoute(route.id, patch)
+  await writeRoute(saved)
+  return saved
+})
+
+export const saveResponse = (route: Route, id: number, patch: Partial<ResponseInput>) => serially(route.projectId, async () => {
+  const saved = await api.updateResponse(id, patch)
+  await writeRoute(saved)
+  return saved
+})
+
+/** Devolve a rota e a resposta que acabou de nascer nela. */
+export const createResponse = (route: Pick<Route, 'id' | 'projectId'>, input: ResponseInput & { order?: number }) => serially(route.projectId, async () => {
+  const known = new Set(cached(route.projectId).find(({ id }) => id === route.id)?.responses.map(({ id }) => id))
+  const saved = await api.createResponse(route.id, input)
+  await writeRoute(saved)
+  const created = input.order === undefined ? saved.responses.at(-1)! : saved.responses.find(({ id }) => !known.has(id)) ?? saved.responses[input.order]!
+  return { route: saved, response: created }
+})
+
+export const openRoute = (route: Pick<Route, 'id' | 'projectId'>) => navigate(`/project/${route.projectId}/route/${route.id}`)
+
+export async function duplicateRoute(route: Route) {
+  try {
+    const { copy, ids } = await serially(route.projectId, async () => {
+      const copy = await api.duplicateRoute(route.id)
+      await writeRoute(copy)
+      return { copy, ids: cached(route.projectId).map(({ id }) => id) }
+    })
+    // A cópia fica logo abaixo da original
+    ids.splice(ids.indexOf(route.id) + 1, 0, ...ids.splice(ids.indexOf(copy.id), 1))
+    orders.push(route.projectId, ids)
+    openRoute(copy)
+    notify(texts().route.duplicated)
+  } catch (error) {
+    notify(errorText(texts(), error), { error: true })
+  }
+}
+
+/** Oferece Desfazer; se o desfazer falhar, oferece de novo, para nada se perder. */
+export function offerUndo(text: string, undo: () => Promise<void>) {
+  const run = () => void undo().catch(error => notify(errorText(texts(), error), { undo: { label: texts().common.undo, run }, ms: 30_000 }))
+  notify(text, { undo: { label: texts().common.undo, run } })
+}
+
+const inputOf = (route: Route): RouteInput => ({
+  method: route.method, path: route.path, name: route.name, delay: route.delay, authType: route.authType, authValue: route.authValue, headers: route.headers,
+  responses: route.responses.map(({ name, statusCode, body }) => ({ name, statusCode, body })),
+  activeIndex: Math.max(0, route.responses.findIndex(({ id }) => id === route.activeResponseId)),
+})
+
+/** Some no servidor na hora; Desfazer recria com tudo que ela tinha, na mesma posição. */
+export async function deleteRoute(routes: Route[], route: Route) {
+  const { projectId } = route
+  const at = routes.findIndex(({ id }) => id === route.id)
+  try {
+    await serially(projectId, async () => {
+      await api.deleteRoute(route.id)
+      const next = routes[at + 1] ?? routes[at - 1]
+      if (next && currentLayout() !== 'celular') openRoute(next)
+      else navigate(`/project/${projectId}`)
+      await write(projectId, all => all.filter(({ id }) => id !== route.id))
+    })
+  } catch (error) {
+    return notify(errorText(texts(), error), { error: true })
+  }
+  offerUndo(texts().route.deleted(route.path), async () => {
+    const again = await createRoute(projectId, inputOf(route))
+    const ids = cached(projectId).map(({ id }) => id).filter(id => id !== again.id)
+    ids.splice(at, 0, again.id)
+    orders.push(projectId, ids)
+    openRoute(again)
+  })
+}
+
+export async function deleteResponse(route: Route, response: MockResponse) {
+  const t = texts().responses
+  const at = route.responses.findIndex(({ id }) => id === response.id)
+  const wasActive = route.activeResponseId === response.id
+  let left: Route
+  try {
+    left = await serially(route.projectId, async () => {
+      const saved = await api.deleteResponse(response.id)
+      editing.set(null)
+      await writeRoute(saved)
+      return saved
+    })
+  } catch (error) {
+    return notify(errorText(texts(), error), { error: true })
+  }
+  offerUndo(wasActive ? t.deletedNow(activeOf(left).statusCode) : t.deleted, async () => {
+    const { name, statusCode, body } = response
+    const again = await createResponse(route, { name, statusCode, body, order: at })
+    editing.set(again.response.id)
+    if (wasActive) switches.push(route.id, { projectId: route.projectId, responseId: again.response.id })
+  })
+}

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Redirect, Route, Router, Switch } from 'wouter'
 import { DialogHost } from './components/Dialog'
 import { Toasts } from './components/feedback'
@@ -11,6 +11,8 @@ import { useStore } from './lib/store'
 import { NotFound } from './pages/NotFound'
 import { Projects } from './pages/Projects'
 import { SignIn } from './pages/SignIn'
+
+const ProjectPage = lazy(() => import('./pages/project/ProjectPage'))
 
 export function App() {
   return (
@@ -43,8 +45,17 @@ function Screens() {
   return (
     <Switch>
       <Route path="/projects"><Projects /></Route>
+      <Route path="/project/:id/route/:routeId">{params => <Project id={params.id} routeId={params.routeId} />}</Route>
+      <Route path="/project/:id">{params => <Project id={params.id} />}</Route>
       {['/', '/login', '/register', '/auth'].map(path => <Route key={path} path={path}><Redirect to="/projects" replace /></Route>)}
       <Route><NotFound /></Route>
     </Switch>
   )
+}
+
+const isId = (text: string) => /^[1-9]\d{0,9}$/.test(text)
+
+function Project({ id, routeId }: { id: string; routeId?: string }) {
+  if (!isId(id) || (routeId !== undefined && !isId(routeId))) return <NotFound />
+  return <Suspense><ProjectPage key={id} projectId={Number(id)} routeId={routeId ? Number(routeId) : null} /></Suspense>
 }
