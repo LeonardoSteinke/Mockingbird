@@ -35,6 +35,10 @@ services:
       PUBLIC_MODE: ${PUBLIC_MODE:-false}
       MAX_ACCOUNTS: ${MAX_ACCOUNTS:-}
       CONTACT_URL: ${CONTACT_URL:-}
+      # Entrar com GitHub: sem as chaves, o botão não aparece
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      API_URL: ${API_URL:-}
     expose: ["3000"]
     depends_on:
       postgres:

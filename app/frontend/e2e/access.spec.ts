@@ -147,6 +147,81 @@ test('excluir a conta pede a senha, apaga e sai', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('Usuário ou senha incorretos.')
 })
 
+const signedIn = { registrationOpen: true, providers: ['github'] }
+
+test('entrar com GitHub: sai para o servidor e volta já dentro', async ({ page }) => {
+  const data = await seed(API)
+  await page.route('**/api/config', route => route.fulfill({ json: signedIn }))
+  await page.route('**/api/auth/github', route => route.fulfill({ status: 302, headers: { location: '/auth' } }))
+  let exchanges = 0
+  await page.route('**/api/auth/session', route => { exchanges++; return route.fulfill({ json: { token: data.token, user: { id: 0, login: data.login, name: 'Ana' } } }) })
+  await page.goto('/login')
+  await page.getByRole('link', { name: 'Entrar com GitHub' }).click()
+  await expect(page.getByRole('link', { name: /Loja virtual/ })).toBeVisible()
+  expect([new URL(page.url()).pathname, exchanges]).toEqual(['/projects', 1])
+})
+
+test('entrada recusada explica, limpa o endereço e deixa tentar de novo', async ({ page }) => {
+  await page.route('**/api/config', route => route.fulfill({ json: signedIn }))
+  await page.goto('/auth?error=REGISTRATION_CLOSED')
+  await expect(page.getByRole('alert')).toHaveText('Este servidor não aceita contas novas.')
+  await expect(page.getByRole('link', { name: 'Entrar com GitHub' })).toHaveAttribute('href', '/api/auth/github')
+  expect(new URL(page.url()).search).toBe('')
+  // Sem o cookie do servidor, não há o que trocar
+  await page.goto('/auth')
+  await expect(page.getByRole('alert')).toBeVisible()
+})
+
+test('sem GitHub no servidor, nada muda nas telas', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('Primeira vez aqui?')).toBeVisible()
+  await expect(page.getByText('GitHub')).toHaveCount(0)
+  await enter(page, () => '/account')
+  await expect(page.getByLabel('Senha atual')).toBeVisible()
+  await expect(page.getByText('GitHub')).toHaveCount(0)
+})
+
+test('conectar e desconectar o GitHub pedem a senha', async ({ page }) => {
+  let linked = false
+  const sent: unknown[] = []
+  await page.route('**/api/config', route => route.fulfill({ json: signedIn }))
+  await page.route('**/api/me/access', route => route.fulfill({ json: { password: true, identities: linked ? [{ provider: 'github', label: 'ana-dev' }] : [] } }))
+  await page.route('**/api/me/identities/github', route => {
+    sent.push(route.request().postDataJSON())
+    linked = route.request().method() === 'POST'
+    return linked ? route.fulfill({ json: { url: '/account?linked=github' } }) : route.fulfill({ status: 204 })
+  })
+  await enter(page, () => '/account')
+  await page.getByRole('button', { name: 'Conectar GitHub' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: 'Conectar', exact: true })).toBeDisabled()
+  await dialog.getByLabel('Senha atual').fill('minha-senha')
+  await dialog.getByRole('button', { name: 'Conectar', exact: true }).click()
+  await expect(page.locator('.aviso')).toContainText('GitHub conectado')
+  await expect(page.getByText('ana-dev')).toBeVisible()
+  await page.getByRole('button', { name: 'Desconectar GitHub' }).click()
+  await dialog.getByLabel('Senha atual').fill('minha-senha')
+  await dialog.getByRole('button', { name: 'Desconectar', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Conectar GitHub' })).toBeVisible()
+  expect(sent).toEqual([{ password: 'minha-senha' }, { password: 'minha-senha' }])
+})
+
+test('conta sem senha: cria uma, e excluir não pede a que não existe', async ({ page }) => {
+  await page.route('**/api/me/access', route => route.fulfill({ json: { password: false, identities: [{ provider: 'github', label: 'ana-dev' }] } }))
+  await page.route('**/api/me', route => route.request().method() === 'GET' ? route.fallback()
+    : route.fulfill({ status: 403, json: { error: 'x', code: 'SIGN_IN_AGAIN' } }))
+  await enter(page, () => '/account')
+  await expect(page.getByText('É o seu único jeito de entrar.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Desconectar GitHub' })).toHaveCount(0)
+  await expect(page.getByLabel('Senha atual')).toHaveCount(0)
+  await page.getByLabel('Senha nova').fill('uma-senha-nova')
+  await page.getByRole('button', { name: 'Criar senha' }).click()
+  await expect(page.getByText('Para confirmar que é você')).toBeVisible()
+  await page.getByRole('button', { name: 'Excluir conta' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Excluir conta' }).click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Para confirmar que é você')
+})
+
 test('servidor aberto mostra privacidade e contato ao criar conta', async ({ page }) => {
   await page.route('**/api/config', route => route.fulfill({ json: { registrationOpen: true, publicMode: true, contactUrl: 'https://contato.example/' } }))
   await page.goto('/register')

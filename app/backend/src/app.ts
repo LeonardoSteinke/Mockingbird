@@ -9,6 +9,7 @@ import { CallRecorder } from './callRecorder.js';
 import { callRoutes } from './calls.js';
 import type { Config } from './config.js';
 import { ApiError, errorHandler, notFound } from './errors.js';
+import { identityRoutes, publicIdentityRoutes } from './identities.js';
 import { mockRouter } from './mock.js';
 import { projectRoutes } from './projects.js';
 import { RateLimiter } from './rateLimit.js';
@@ -64,7 +65,9 @@ export function createApp(prisma: PrismaClient, config: Config) {
       res.status(503).json({ status: 'error' });
     }
   });
-  app.use(publicAccountRoutes(prisma, config, limits, shield));
+  const isFull = async () => config.maxAccounts !== undefined && await prisma.user.count() >= config.maxAccounts;
+  app.use(publicAccountRoutes(prisma, config, limits, isFull, shield));
+  app.use(publicIdentityRoutes(prisma, config, limits, isFull, shield));
 
   // Daqui para baixo, tudo exige sessão
   app.use(authenticate(prisma, config.jwtSecret));
@@ -77,6 +80,7 @@ export function createApp(prisma: PrismaClient, config: Config) {
     next();
   });
   app.use(accountRoutes(prisma, config, hub, recorder));
+  app.use(identityRoutes(prisma, config));
   app.use(transferRoutes(prisma, quota, imports));
   app.use(projectRoutes(prisma, projectId => {
     hub.closeProject(projectId);

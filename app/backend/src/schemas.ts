@@ -21,14 +21,12 @@ export const loginInput = z.object({
   login: text().min(1).transform(login => login.trim().toLowerCase()),
   password: z.string().min(1),
 });
-export const deleteAccountInput = z.object({ password: z.string().min(1) });
+/** Quem não tem senha confirma tendo entrado há pouco. */
+export const ownerInput = z.object({ password: z.string().min(1).optional() });
 export const profileInput = z.object({
   name: title.optional(),
   currentPassword: z.string().min(1).optional(),
   newPassword: password.optional(),
-}).refine(input => !input.newPassword || input.currentPassword, {
-  path: ['currentPassword'],
-  message: 'Required to change the password',
 });
 
 const description = text().trim().max(500).nullable().transform(value => value || null);

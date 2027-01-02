@@ -5,8 +5,10 @@ import { Field, PasswordField } from '../components/fields'
 import { Heading } from '../components/Heading'
 import { Brand } from '../components/Icon'
 import { Eye, Json, PathText, Status } from '../components/marks'
+import { ProviderMark } from '../components/ProviderMark'
 import { useTexts } from '../i18n'
-import { api } from '../lib/api'
+import { api, signInAddress } from '../lib/api'
+import { PROVIDER_LABEL } from '../lib/contract'
 import { codeOf, fieldText } from '../lib/errors'
 import { useFormErrors } from '../lib/forms'
 import { usePageTitle } from '../lib/page'
@@ -15,13 +17,15 @@ import { useStore } from '../lib/store'
 
 const AdSense = import.meta.env.VITE_ADSENSE_CLIENT ? lazy(() => import('../components/AdSense')) : null
 
-export function SignIn({ create = false }: { create?: boolean }) {
+/** `problem`: por que a entrada por um serviço de fora não deu certo. */
+export function SignIn({ create = false, problem }: { create?: boolean; problem?: string }) {
   const t = useTexts()
   const title = create ? t.sign.create : t.sign.in
   usePageTitle(title)
   const config = useQuery({ queryKey: ['config'], queryFn: ({ signal }) => api.config(signal), staleTime: 60_000 })
   const closed = config.data?.registrationOpen === false
   const sessionEnded = useStore(expired)
+  const providers = config.data?.providers ?? []
   return (
     <div className="entrada">
       <main>
@@ -30,11 +34,15 @@ export function SignIn({ create = false }: { create?: boolean }) {
           <Heading>{title}</Heading>
           {create && closed
             ? <p role="alert">{t.errors.REGISTRATION_CLOSED}</p>
-            : <SignForm key={String(create)} create={create} notice={sessionEnded ? t.errors.UNAUTHORIZED : null} />}
+            : <SignForm key={String(create)} create={create} notice={problem ?? (sessionEnded ? t.errors.UNAUTHORIZED : null)} />}
+          {!(create && closed) && providers.map(name => (
+            <a key={name} className="b borda" href={signInAddress(name)}><ProviderMark name={name} />{t.sign.with(PROVIDER_LABEL[name])}</a>
+          ))}
+          {create && !closed && providers.length > 0 && <p className="suave">{t.sign.noRecovery(PROVIDER_LABEL[providers[0]!])}</p>}
           {create
             ? <p className="suave">{t.sign.haveAccount} <Link href="/login">{t.sign.in}</Link></p>
             : config.data?.registrationOpen && <p className="suave">{t.sign.firstTime} <Link href="/register">{t.sign.create}</Link></p>}
-          {config.data?.publicMode && <p className="suave">{create && `${t.privacy.agree} `}<Link href="/privacy">{t.privacy.title}</Link></p>}
+          {config.data?.publicMode && <p className="suave">{(create || providers.length > 0) && `${t.privacy.agree} `}<Link href="/privacy">{t.privacy.title}</Link></p>}
         </div>
         {AdSense && <Suspense><AdSense /></Suspense>}
       </main>

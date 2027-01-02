@@ -32,6 +32,8 @@ Para acessar de outro aparelho, troque `ORIGEM` no `.env` pelo endereço que voc
 | `DATABASE_URL` | Montada com as três acima. |
 | `ALLOW_REGISTRATION` | `true` permite criar contas. |
 | `PUBLIC_MODE`, `MAX_ACCOUNTS`, `CONTACT_URL` | Servidor aberto: [veja abaixo](#abrir-o-cadastro-ao-público). |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Opcional: [entrar com GitHub](#entrar-com-github). |
+| `API_URL` | Só se a API não estiver em `/api` no primeiro endereço de `ALLOWED_ORIGINS`. |
 | `DB_NETWORK_GATEWAY` | `isolated` (Docker 28 ou mais novo) impede que o banco e o backend alcancem o próprio servidor. |
 | `PORTA`, `ORIGEM` | Porta e endereço do site no modo sem proxy. |
 | `ALLOWED_ORIGINS`, `PROXY_NETWORK` | Endereços do site e rede Docker no modo com proxy. |
@@ -103,6 +105,24 @@ O `PUBLIC_MODE` liga:
 - **Página de privacidade e regras**, com o seu contato. Leia o texto e confira se vale para você.
 
 O proxy precisa mandar o IP de quem acessa no `X-Forwarded-For`; sem isso, um abuso bloqueia todo mundo. Ponha também limites no próprio proxy e deixe o Mockingbird numa rede Docker só com ele.
+
+## Entrar com GitHub
+
+Opcional. Quem entra assim não tem senha para esquecer, e quem já tem conta pode conectar o GitHub em **Conta**.
+
+1. No GitHub, abra **Settings → Developer settings → OAuth Apps → New OAuth App**.
+2. Em **Authorization callback URL**, ponha o seu endereço seguido de `/api/auth/github/callback`, como `https://mock.seudominio.com.br/api/auth/github/callback`.
+3. Crie a chave em **Generate a new client secret**, preencha o `.env` e rode `docker compose up -d`:
+
+```env
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+```
+
+- O Mockingbird guarda só o número, o nome de usuário e o nome do perfil público. Não pede e-mail nem acesso aos repositórios.
+- Contas novas seguem `ALLOW_REGISTRATION` e `MAX_ACCOUNTS`. Um nome já usado ganha um número no fim: as contas nunca se juntam sozinhas.
+- O backend precisa alcançar `github.com` e `api.github.com`. Se ele fica numa rede sem internet, ligue a saída que só fala com esses dois endereços: `COMPOSE_FILE=docker-compose.yml:docker-compose.isolado.yml` no `.env`. Requer Docker 28.
+- Para tirar, apague as duas linhas. Antes, peça a quem só entra pelo GitHub que crie uma senha em **Conta**.
 
 ## AdSense na tela de login
 
@@ -201,7 +221,10 @@ echo "UPDATE \"User\" SET password = '$h' WHERE login = 'SEU_USUARIO';" | docker
 | `Origin not allowed` | `ORIGEM` (ou `ALLOWED_ORIGINS`) não é o endereço aberto no navegador. |
 | `Registration is closed` | Ponha `ALLOW_REGISTRATION=true` e rode `docker compose up -d`. |
 | `Request Entity Too Large` ou falha ao importar arquivo grande | Falta `client_max_body_size 12m` no seu proxy. |
-| Esqueci a senha | Veja [trocar a senha pelo servidor](#trocar-a-senha-pelo-servidor). |
+| `GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must be set together` | Preencha os dois, ou apague os dois. |
+| O GitHub diz que o `redirect_uri` não confere | O endereço cadastrado lá precisa ser o do site, com `/api/auth/github/callback` no fim. |
+| Entrar com GitHub volta com erro | Veja `docker compose logs backend`: o backend pode estar sem saída para o GitHub. |
+| Esqueci a senha | Entre pelo GitHub, se a conta estiver conectada, ou veja [trocar a senha pelo servidor](#trocar-a-senha-pelo-servidor). |
 | `network ... not found` | Você está no modo com proxy: confira `PROXY_NETWORK`. |
 | Outra coisa | Veja `docker compose logs -f`. |
 

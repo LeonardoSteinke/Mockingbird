@@ -28,6 +28,7 @@ docker compose up -d --build                   # PostgreSQL; see docs/INSTALACAO
 
 - `app.ts` builds the app without opening a port; `server.ts` listens and shuts down; `migrate.ts` runs before it in Docker.
 - `accounts`, `projects`, `routes`, `calls`, `transfer`: one router per subject. `schemas.ts` validates input; `errors.ts` maps failures to `{ error, code }`, and the site translates `code`.
+- `identities.ts` (sign in with GitHub, optional) and `providers.ts` (one entry per service); `egress.ts` is the CONNECT proxy of `docker-compose.isolado.yml`. `User.password` is null for accounts without one.
 - `mock.ts` serves `/mock/:token/*`, `paths.ts` matches `:params`, `mockHeaders.ts` and `security.ts` block dangerous headers.
 - `callRecorder.ts` batches and prunes calls (500 per project); `callHub.ts` fans out SSE.
 - `PUBLIC_MODE=true` (`limits.ts`, `shield.ts`, `bodyBudget.ts`) adds per-account quotas, temporary IP blocks and plain-text mocks on browser navigation. Without it, nothing may change for existing installs.
@@ -37,6 +38,7 @@ Rules that must not regress:
 
 - Mocks share the site's origin: keep CSP `sandbox`, `nosniff` and blocked headers on every mock response, errors included.
 - A bad request, route or import must never crash the process, and recording a call must not delay the mock.
+- Sign-in cookies stay under `/api/auth`, so mocks never receive them. Never merge accounts by name or e-mail, and call `confirmOwner` before anything that grants access or cannot be undone.
 - Every route checks the owner; someone else's resource is a 404.
 - Mock addresses, accounts and data of existing installations survive upgrades. Published migrations are never edited; new ones run inside `BEGIN`/`COMMIT`.
 

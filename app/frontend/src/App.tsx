@@ -15,6 +15,7 @@ import { session } from './lib/session'
 import { inField, isSingleKey, useKeys } from './lib/shortcuts'
 import { useStore } from './lib/store'
 import { undoLast } from './lib/toast'
+import { FinishSignIn } from './pages/FinishSignIn'
 import { NotFound } from './pages/NotFound'
 import { Projects } from './pages/Projects'
 import { SignIn } from './pages/SignIn'
@@ -71,6 +72,7 @@ function Screens() {
     return (
       <Switch>
         <Route path="/register"><SignIn create /></Route>
+        <Route path="/auth"><FinishSignIn /></Route>
         <Route><SignIn /></Route>
       </Switch>
     )

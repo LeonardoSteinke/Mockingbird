@@ -12,6 +12,8 @@ O `./setup-native.sh` faz os dois primeiros passos. O banco fica em `app/backend
 
 Para testar como em produção, com o site chamando `/api` no mesmo endereço, suba o site com `VITE_API_URL=/api`. O Vite encaminha para `http://localhost:3000`, ou para o que estiver em `API_PROXY`.
 
+O login com GitHub precisa disso também: crie um OAuth App com o retorno `http://localhost:5173/api/auth/github/callback` e ponha `GITHUB_CLIENT_ID` e `GITHUB_CLIENT_SECRET` em `app/backend/.env`.
+
 ## Testes
 
 ```bash

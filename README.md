@@ -87,6 +87,7 @@ Abra `http://localhost:5173`, crie a conta e depois [feche o cadastro](docs/INST
 - **Alguns cabeçalhos são bloqueados** nas respostas, como `Set-Cookie`, porque os mocks usam o mesmo domínio do app.
 - **Limites:** 1 MB por resposta, 50 MB por projeto e arquivos de importação de até 5 MB.
 - **Dá para abrir ao público** com limites por conta e bloqueio de abuso: [como fazer](docs/INSTALACAO.md#abrir-o-cadastro-ao-público).
+- **Dá para entrar com GitHub**, se você configurar: [como fazer](docs/INSTALACAO.md#entrar-com-github).
 - **O cadastro começa fechado.** A instalação acima abre para a primeira conta; feche em seguida.
 
 ## Contribuir

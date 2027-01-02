@@ -10,9 +10,26 @@ model User {
   id        Int       @id @default(autoincrement())
   login     String    @unique
   name      String
-  password  String
+  /// Nula em quem só entra por uma conta de fora
+  password  String?
   createdAt DateTime  @default(now())
-  projects  Project[]
+  projects   Project[]
+  identities Identity[]
+}
+
+/// Conta de fora (GitHub) que entra nesta.
+model Identity {
+  id        Int      @id @default(autoincrement())
+  provider  String
+  /// Número da conta no serviço: nunca muda, ao contrário do nome
+  subject   String
+  label     String
+  userId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@unique([userId, provider])
 }
 
 model Project {

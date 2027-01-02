@@ -1,5 +1,5 @@
 import type {
-  CallPage, ErrorCode, ImportResult, MockResponse, Project, ProjectSummary, ResponseInput, Route, RouteInput, RoutePatch, ServerConfig, Session, User,
+  Access, CallPage, ErrorCode, ImportResult, MockResponse, Project, ProjectSummary, ProviderName, ResponseInput, Route, RouteInput, RoutePatch, ServerConfig, Session, User,
 } from './contract'
 import { session } from './session'
 
@@ -25,7 +25,9 @@ const KNOWN: Record<ErrorCode, true> = {
   INVALID_INPUT: true, UNAUTHORIZED: true, INVALID_CREDENTIALS: true, FORBIDDEN_ORIGIN: true, REGISTRATION_CLOSED: true,
   NOT_FOUND: true, ROUTE_EXISTS: true, LOGIN_TAKEN: true, WRONG_PASSWORD: true, LAST_RESPONSE: true, TOO_LARGE: true,
   LIMIT_REACHED: true, RATE_LIMITED: true, INVALID_IMPORT: true, INTERNAL: true, NO_ANSWER: true,
+  SIGN_IN_FAILED: true, SIGN_IN_AGAIN: true, LAST_ACCESS: true, IDENTITY_TAKEN: true,
 }
+export const isErrorCode = (code: unknown): code is ErrorCode => typeof code === 'string' && Object.hasOwn(KNOWN, code)
 
 /** Sem corpo no formato da API, quem respondeu foi um proxy no caminho. */
 const BY_STATUS: Record<number, ErrorCode | undefined> = {
@@ -34,7 +36,7 @@ const BY_STATUS: Record<number, ErrorCode | undefined> = {
 
 export async function readError(res: Response): Promise<ApiError> {
   const data = await res.json().catch(() => null) as { error?: unknown; code?: unknown; field?: unknown } | null
-  const code = typeof data?.code === 'string' && Object.hasOwn(KNOWN, data.code) ? data.code as ErrorCode : BY_STATUS[res.status] ?? 'INTERNAL'
+  const code = isErrorCode(data?.code) ? data.code : BY_STATUS[res.status] ?? 'INTERNAL'
   return new ApiError(code, String(data?.error ?? res.status), typeof data?.field === 'string' ? data.field : undefined)
 }
 
@@ -73,6 +75,9 @@ async function request<T>(method: string, path: string, body?: unknown, options?
   }
 }
 
+/** O navegador vai até aqui, e o servidor o leva ao serviço. */
+export const signInAddress = (provider: ProviderName) => `${BASE}/auth/${provider}`
+
 const SLOW = { timeoutMs: 120_000 }
 
 export const api = {
@@ -81,7 +86,11 @@ export const api = {
   login: (input: { login: string; password: string }) => request<Session>('POST', '/login', input),
   me: () => request<User>('GET', '/me'),
   updateMe: (input: { name?: string; currentPassword?: string; newPassword?: string }) => request<Session>('PUT', '/me', input),
-  deleteMe: (password: string) => request<void>('DELETE', '/me', { password }),
+  deleteMe: (password?: string) => request<void>('DELETE', '/me', { password }),
+  finishSignIn: () => request<Session>('POST', '/auth/session'),
+  access: (signal?: AbortSignal) => request<Access>('GET', '/me/access', undefined, { signal }),
+  connect: (provider: ProviderName, password?: string) => request<{ url: string }>('POST', `/me/identities/${provider}`, { password }),
+  disconnect: (provider: ProviderName, password?: string) => request<void>('DELETE', `/me/identities/${provider}`, { password }),
 
   projects: (signal?: AbortSignal) => request<ProjectSummary[]>('GET', '/projects', undefined, { signal }),
   project: (id: number, signal?: AbortSignal) => request<Project>('GET', `/projects/${id}`, undefined, { signal }),

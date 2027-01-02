@@ -1,0 +1,36 @@
+# Para quem abre o Mockingbird à internet e usa o login com GitHub: o backend
+# continua sem acesso à internet e à rede de casa, e só fala com o GitHub, pelo
+# serviço `egress`. No .env:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.isolado.yml
+#   PROXY_NETWORK=<rede interna, sem saída, onde está o seu proxy>
+services:
+  backend:
+    environment:
+      # O Node manda o fetch por aqui. O NO_PROXY é para a conferência de saúde.
+      NODE_USE_ENV_PROXY: 1
+      HTTPS_PROXY: http://egress:3128
+      NO_PROXY: localhost,127.0.0.1
+    depends_on:
+      egress:
+        condition: service_started
+    networks: [default, proxy_net, egress_net]
+
+  egress:
+    build:
+      context: ./app/backend
+      target: production
+    command: ["node", "dist/egress.js"]
+    mem_limit: 96m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    networks: [egress_net, internet]
+
+networks:
+  egress_net:
+    internal: true
+    driver_opts:
+      # Sem endereço do servidor nesta rede. Requer Docker 28.
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  internet: {}

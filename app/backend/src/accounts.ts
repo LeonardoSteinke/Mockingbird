@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaClient, User } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { Router, type Response } from 'express';
-import { currentUser, publicUser, signToken } from './auth.js';
+import { currentUser, publicUser, signedInAt, signedInRecently, signToken } from './auth.js';
 import type { CallHub } from './callHub.js';
 import type { CallRecorder } from './callRecorder.js';
 import type { Config } from './config.js';
@@ -11,26 +11,38 @@ import { parse, smallBody } from './http.js';
 import { withLock } from './projectLock.js';
 import type { RateLimiter } from './rateLimit.js';
 import { clientKey, type Shield } from './shield.js';
-import { deleteAccountInput, loginInput, profileInput, registerInput } from './schemas.js';
+import { loginInput, ownerInput, profileInput, registerInput } from './schemas.js';
 
 /** Sem a conta, compara com este: a demora igual não revela quais usuários existem. */
 const NO_ACCOUNT = bcrypt.hashSync(randomUUID(), 10);
 
-const sendSession = (res: Response, user: User, config: Config) =>
-  res.json({ token: signToken(user, config.jwtSecret), user: publicUser(user) });
+export const sendSession = (res: Response, user: User, config: Config, since?: number) =>
+  res.json({ token: signToken(user, config.jwtSecret, since), user: publicUser(user) });
+
+/**
+ * Antes do que não tem volta ou dá acesso à conta: uma sessão esquecida aberta
+ * não basta. Com senha, pede a senha; sem ela, vale ter entrado há pouco.
+ */
+export async function confirmOwner(res: Response, user: User, password: string | undefined, field = 'password') {
+  if (user.password === null) {
+    if (!signedInRecently(res)) throw new ApiError('SIGN_IN_AGAIN', 'Sign out and sign in again to confirm it is you');
+  } else if (!password) throw new ApiError('INVALID_INPUT', `${field}: Required`, field);
+  else if (!(await bcrypt.compare(password, user.password)))
+    throw new ApiError('WRONG_PASSWORD', 'Password is incorrect', field);
+}
 
 export function publicAccountRoutes(
   prisma: PrismaClient, config: Config, limits: { login: RateLimiter; register: RateLimiter },
-  shield?: Shield,
+  isFull: () => Promise<boolean>, shield?: Shield,
 ) {
   const router = Router();
-  const isFull = async () => config.maxAccounts !== undefined && await prisma.user.count() >= config.maxAccounts;
 
   // O site usa isto para esconder o cadastro quando ele está fechado
   router.get('/config', async (_req, res) => {
     res.json({
       registrationOpen: config.registrationOpen && !(await isFull()),
       ...(config.limits && { publicMode: true, contactUrl: config.contactUrl ?? null }),
+      ...(config.signIn && { providers: Object.keys(config.signIn.providers) }),
     });
   });
 
@@ -86,24 +98,21 @@ export function accountRoutes(prisma: PrismaClient, config: Config, hub: CallHub
     const { id } = currentUser(res);
     let password: string | undefined;
     if (newPassword) {
-      const user = await prisma.user.findUniqueOrThrow({ where: { id } });
-      if (!(await bcrypt.compare(currentPassword!, user.password)))
-        throw new ApiError('WRONG_PASSWORD', 'Current password is incorrect', 'currentPassword');
+      await confirmOwner(res, await prisma.user.findUniqueOrThrow({ where: { id } }), currentPassword, 'currentPassword');
       password = await bcrypt.hash(newPassword, 10);
     }
     const user = await prisma.user.update({ where: { id }, data: { name, password } });
     // As outras sessões acabam aqui, inclusive as transmissões já abertas
     if (password) hub.closeUser(id);
-    sendSession(res, user, config);
+    sendSession(res, user, config, password ? undefined : signedInAt(res));
   });
 
   /** Apaga a conta e, pelo banco, tudo o que é dela. Não tem volta. */
   router.delete('/me', smallBody, async (req, res) => {
-    const input = parse(deleteAccountInput, req.body);
+    const { password } = parse(ownerInput, req.body ?? {});
     const { id } = currentUser(res);
     const user = await prisma.user.findUniqueOrThrow({ where: { id }, include: { projects: { select: { id: true } } } });
-    if (!(await bcrypt.compare(input.password, user.password)))
-      throw new ApiError('WRONG_PASSWORD', 'Password is incorrect', 'password');
+    await confirmOwner(res, user, password);
     await prisma.user.delete({ where: { id } });
     hub.closeUser(id);
     for (const project of user.projects) recorder.forget(project.id);

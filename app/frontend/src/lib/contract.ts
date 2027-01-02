@@ -8,7 +8,13 @@ export type User = { id: number; login: string; name: string }
 export type Session = { token: string; user: User }
 
 /** `publicMode`: servidor aberto, com limites por conta e página de privacidade. */
-export type ServerConfig = { registrationOpen: boolean; publicMode?: boolean; contactUrl?: string | null }
+export type ServerConfig = { registrationOpen: boolean; publicMode?: boolean; contactUrl?: string | null; providers?: ProviderName[] }
+
+/** Serviços de fora com que dá para entrar, quando o servidor os configura. */
+export type ProviderName = 'github'
+export const PROVIDER_LABEL: Record<ProviderName, string> = { github: 'GitHub' }
+/** Como a pessoa entra na conta. */
+export type Access = { password: boolean; identities: { provider: ProviderName; label: string }[] }
 
 export type Project = {
   id: number
@@ -66,6 +72,7 @@ export type ErrorCode =
   | 'INVALID_INPUT' | 'UNAUTHORIZED' | 'INVALID_CREDENTIALS' | 'FORBIDDEN_ORIGIN' | 'REGISTRATION_CLOSED'
   | 'NOT_FOUND' | 'ROUTE_EXISTS' | 'LOGIN_TAKEN' | 'WRONG_PASSWORD' | 'LAST_RESPONSE' | 'TOO_LARGE'
   | 'LIMIT_REACHED' | 'RATE_LIMITED' | 'INVALID_IMPORT' | 'INTERNAL' | 'NO_ANSWER'
+  | 'SIGN_IN_FAILED' | 'SIGN_IN_AGAIN' | 'LAST_ACCESS' | 'IDENTITY_TAKEN'
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
 /** O servidor guarda as últimas 500 chamadas de cada projeto. */
