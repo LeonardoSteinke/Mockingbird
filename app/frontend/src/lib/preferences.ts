@@ -4,13 +4,18 @@ import { createStore } from './store'
 export type Theme = 'light' | 'dark' | 'system'
 export type Language = 'pt' | 'en'
 
+/** Português em qualquer posição da lista basta: é comum ter o sistema em inglês e ler em português. */
+export const detectLanguage = (accepted: readonly string[]): Language =>
+  accepted.some(tag => /^pt\b/i.test(tag)) ? 'pt' : 'en'
+
 function readLanguage(): Language {
   const saved = local.get('language')
   if (saved === 'pt' || saved === 'en') return saved
   // Escolha feita na versão anterior do site
   const old = parseJson(local.get('language-storage')) as { state?: { language?: string } } | undefined
   if (old?.state?.language) return old.state.language.startsWith('en') ? 'en' : 'pt'
-  return globalThis.navigator?.language?.toLowerCase().startsWith('pt') ? 'pt' : 'en'
+  const { languages, language: first } = globalThis.navigator ?? {}
+  return detectLanguage(languages?.length ? languages : first ? [first] : [])
 }
 
 const savedTheme = local.get('theme')

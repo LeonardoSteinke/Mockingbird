@@ -133,6 +133,19 @@ test('em inglês, a lista diz a frase inteira e a resposta ativa não se confund
   await expect(page.locator('.resposta.viva .diz')).toHaveText('responding')
 })
 
+test('sem escolha salva, o idioma vem da lista do navegador', async ({ page, browser }) => {
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
+  for (const [languages, button] of [[['en-US', 'en', 'pt-BR'], 'Entrar'], [['en-US', 'en'], 'Sign in']] as const) {
+    const context = await browser.newContext({ baseURL: new URL(page.url()).origin })
+    await context.addInitScript(list => Object.defineProperty(navigator, 'languages', { get: () => list }), languages)
+    const other = await context.newPage()
+    await other.goto('/')
+    await expect(other.getByRole('button', { name: button, exact: true })).toBeVisible()
+    await context.close()
+  }
+})
+
 test('em inglês, nada fica em português', async ({ page }) => {
   test.setTimeout(90_000)
   await page.addInitScript(() => localStorage.setItem('language', 'en'))
