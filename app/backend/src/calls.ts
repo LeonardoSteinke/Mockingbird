@@ -4,11 +4,12 @@ import { currentUser, isStillValid } from './auth.js';
 import type { CallHub } from './callHub.js';
 import { publicCall, type CallRecorder } from './callRecorder.js';
 import { ApiError } from './errors.js';
+import type { Limits } from './limits.js';
 import { idParam, parse } from './http.js';
 import { ownedProject } from './projects.js';
 import { callsQuery } from './schemas.js';
 
-export function callRoutes(prisma: PrismaClient, hub: CallHub, recorder: CallRecorder) {
+export function callRoutes(prisma: PrismaClient, hub: CallHub, recorder: CallRecorder, limits?: Limits) {
   const router = Router();
 
   router.get('/projects/:id/calls', async (req, res) => {
@@ -32,7 +33,7 @@ export function callRoutes(prisma: PrismaClient, hub: CallHub, recorder: CallRec
 
   router.get('/projects/:id/calls/stream', async (req, res) => {
     const { id: projectId } = await ownedProject(prisma, currentUser(res).id, idParam(req));
-    if (hub.isFull(projectId)) throw new ApiError('RATE_LIMITED', 'Too many open streams for this project');
+    if (hub.isFull(projectId) || (limits && hub.countUser(currentUser(res).id) >= limits.streams)) throw new ApiError('RATE_LIMITED', 'Too many open streams for this project');
     res.set({
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',

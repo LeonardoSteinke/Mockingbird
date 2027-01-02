@@ -15,6 +15,7 @@ export const en: Texts = {
     WRONG_PASSWORD: 'Current password is wrong.',
     LAST_RESPONSE: 'A route needs at least one response.',
     TOO_LARGE: 'Over the accepted size: 1 MB per body, 5 MB per file and 50 MB of responses per project.',
+    LIMIT_REACHED: "You reached this server's limit: 10 projects, 500 routes per project and 20 MB per account. Delete something to continue.",
     RATE_LIMITED: 'Too many attempts. Wait a few minutes and try again.',
     INVALID_IMPORT: 'Unrecognized format. Use OpenAPI 3 or a file exported from Mockingbird.',
     INTERNAL: 'The server failed. Try again.',
@@ -346,6 +347,39 @@ export const en: Texts = {
     passwordChanged: 'Password changed',
     signOut: 'Sign out',
     signOutText: 'Ends the session on this device.',
+    delete: 'Delete account',
+    deleteText: 'Erases the account, its projects and history.',
+    deleteTitle: 'Delete your account?',
+    deleteConfirm: 'Projects, routes and calls are erased now, and the mock addresses stop answering. This cannot be undone.',
+    deleted: 'Account deleted',
+  },
+
+  privacy: {
+    title: 'Privacy and terms',
+    agree: 'By creating an account you agree to the',
+    contact: 'Questions, requests about your data or abuse reports:',
+    contactLink: 'contact whoever runs this server',
+    back: 'Back',
+    sections: [
+      { title: 'What is stored', items: [
+        'Your username, your name and your password, the last one only as a hash that cannot be read back. We do not ask for an e-mail.',
+        'The projects, routes and responses you create.',
+        'The latest calls made to your mocks, with headers and body. Only you see them on the site. Whoever runs the server has technical access to the database.',
+        'Technical records with the IP address of visitors, for security and troubleshooting.',
+        'In your browser, the session and your preferences. Traffic goes through Cloudflare, which protects the site.',
+      ] },
+      { title: 'Your rights', items: [
+        'You can export each project and correct your name at any time.',
+        'In Account, Delete account immediately erases the account and everything in it. Backups expire within days.',
+        'Your data is not sold.',
+      ] },
+      { title: 'Rules', items: [
+        'Do not put real personal data, passwords or keys in mocks: the address is public to anyone who has it.',
+        'Do not use it for scams, copies of other sites, harmful files or attacks. Such accounts are deleted.',
+        'There are limits: 10 projects and 20 MB per account, and 600 calls per minute. Abuse leads to a temporary block.',
+        'The service is free and comes with no guarantee: it may go down or end. Export what matters to you.',
+      ] },
+    ],
   },
   search: {
     open: 'Search',

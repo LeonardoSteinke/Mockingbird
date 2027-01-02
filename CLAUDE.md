@@ -30,6 +30,7 @@ docker compose up -d --build                   # PostgreSQL; see docs/INSTALACAO
 - `accounts`, `projects`, `routes`, `calls`, `transfer`: one router per subject. `schemas.ts` validates input; `errors.ts` maps failures to `{ error, code }`, and the site translates `code`.
 - `mock.ts` serves `/mock/:token/*`, `paths.ts` matches `:params`, `mockHeaders.ts` and `security.ts` block dangerous headers.
 - `callRecorder.ts` batches and prunes calls (500 per project); `callHub.ts` fans out SSE.
+- `PUBLIC_MODE=true` (`limits.ts`, `shield.ts`, `bodyBudget.ts`) adds per-account quotas, temporary IP blocks and plain-text mocks on browser navigation. Without it, nothing may change for existing installs.
 - `import/` parses OpenAPI and the native format in a worker with memory and time limits. Never fetch external `$ref`s.
 
 Rules that must not regress:

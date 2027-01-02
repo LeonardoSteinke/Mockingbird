@@ -31,6 +31,8 @@ Para acessar de outro aparelho, troque `ORIGEM` no `.env` pelo endereço que voc
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Banco. Só valem na primeira vez: depois, a senha precisa ser trocada também no banco. |
 | `DATABASE_URL` | Montada com as três acima. |
 | `ALLOW_REGISTRATION` | `true` permite criar contas. |
+| `PUBLIC_MODE`, `MAX_ACCOUNTS`, `CONTACT_URL` | Servidor aberto: [veja abaixo](#abrir-o-cadastro-ao-público). |
+| `DB_NETWORK_GATEWAY` | `isolated` (Docker 28 ou mais novo) impede que o banco e o backend alcancem o próprio servidor. |
 | `PORTA`, `ORIGEM` | Porta e endereço do site no modo sem proxy. |
 | `ALLOWED_ORIGINS`, `PROXY_NETWORK` | Endereços do site e rede Docker no modo com proxy. |
 | `VITE_ADSENSE_*` | Opcional: anúncio na tela de login. |
@@ -80,6 +82,27 @@ server {
 ```
 
 O `$client_proto` guarda o protocolo que o visitante usou de verdade. Sem ele, atrás de outro proxy (Cloudflare Tunnel, por exemplo), o app acha que a conexão é insegura.
+
+## Abrir o cadastro ao público
+
+Só para quem quer que qualquer pessoa crie conta. No `.env`:
+
+```env
+ALLOW_REGISTRATION=true
+PUBLIC_MODE=true
+MAX_ACCOUNTS=100
+CONTACT_URL=https://um-endereco-para-contato
+```
+
+O `PUBLIC_MODE` liga:
+
+- **Limites por conta:** 10 projetos, 500 rotas por projeto, 20 MB de respostas, 10 MB de histórico por projeto, 300 pedidos ao site e 600 chamadas aos mocks por minuto, 20 importações por hora.
+- **Teto de contas:** ao chegar em `MAX_ACCOUNTS`, o cadastro fecha sozinho.
+- **Bloqueio de abuso:** quem erra muitas senhas, insiste além dos limites ou procura falhas conhecidas fica bloqueado por 1 hora, dobrando até 24. Reiniciar o backend libera todos. Veja com `docker compose logs backend | grep Blocked`.
+- **Mocks sem isca:** abertos direto no navegador, aparecem como texto e não redirecionam. Para aplicativos, nada muda.
+- **Página de privacidade e regras**, com o seu contato. Leia o texto e confira se vale para você.
+
+O proxy precisa mandar o IP de quem acessa no `X-Forwarded-For`; sem isso, um abuso bloqueia todo mundo. Ponha também limites no próprio proxy e deixe o Mockingbird numa rede Docker só com ele.
 
 ## AdSense na tela de login
 

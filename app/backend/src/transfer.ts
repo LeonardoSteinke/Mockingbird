@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { currentUser } from './auth.js';
+import { ApiError } from './errors.js';
 import { idParam, importBody, parse } from './http.js';
 import type { ParsedImport, Skipped } from './import/parse.js';
 import { readImport } from './import/run.js';
-import { withProjectLock } from './projectLock.js';
-import { assertRoom, bytesOf } from './projectSize.js';
+import type { Limits } from './limits.js';
+import { withLock, withProjectLock } from './projectLock.js';
+import { accountBytesOf, assertAccountRoom, assertProjectCount, assertRoom, assertRouteCount, bytesOf } from './projectSize.js';
 import { ownedProject, publicProject } from './projects.js';
+import { RateLimiter } from './rateLimit.js';
 import { activeIndex, insertRoutes, takenRoutes } from './routeStore.js';
 import { projectRoutesJson, sendPieces } from './routeStream.js';
 import { importInput, type RouteInput } from './schemas.js';
@@ -15,8 +18,18 @@ import { importInput, type RouteInput } from './schemas.js';
 /** Um arquivo no limite tem milhares de linhas para gravar. */
 const TRANSACTION = { maxWait: 10_000, timeout: 60_000 };
 
-export function transferRoutes(prisma: PrismaClient) {
+export function transferRoutes(prisma: PrismaClient, limits?: Limits, imports?: RateLimiter) {
   const router = Router();
+
+  /** Antes de receber o arquivo: um por vez em cada conta. */
+  const importing = new Set<number>();
+  const oneAtATime: RequestHandler = (_req, res, next) => {
+    const { id } = currentUser(res);
+    if (importing.has(id) || imports?.hit(String(id))) throw new ApiError('RATE_LIMITED', 'Too many imports. Try again later.');
+    importing.add(id);
+    res.once('close', () => importing.delete(id));
+    next();
+  };
 
   /** Separa o que entra do que já existe, no projeto ou no próprio arquivo. */
   const select = async (file: ParsedImport, projectId: number) => {
@@ -34,30 +47,38 @@ export function transferRoutes(prisma: PrismaClient) {
     return { routes, skipped };
   };
 
-  router.post('/projects/import', importBody, async (req, res) => {
+  router.post('/projects/import', oneAtATime, importBody, async (req, res) => {
     const input = parse(importInput, req.body);
     const file = await readImport(input.content);
     // O projeto 0 não existe: só tira repetidas do próprio arquivo
     const { routes, skipped } = await select(file, 0);
-    const project = await prisma.$transaction(async tx => {
+    const userId = currentUser(res).id;
+    if (limits && routes.length > limits.routes) throw new ApiError('LIMIT_REACHED', 'Too many routes');
+    const project = await withLock(`user ${userId}`, async () => {
+      await assertProjectCount(prisma, userId, limits);
+      await assertAccountRoom(prisma, userId, accountBytesOf(routes), limits);
+      return prisma.$transaction(async tx => {
       const created = await tx.project.create({
         data: {
           name: input.name ?? (file.name || 'Imported project'), description: file.description,
-          token: randomUUID(), userId: currentUser(res).id,
+          token: randomUUID(), userId,
         },
       });
       await insertRoutes(tx, created.id, routes);
       return created;
-    }, TRANSACTION);
+      }, TRANSACTION);
+    });
     res.status(201).json({ project: publicProject(project), created: routes.length, skipped });
   });
 
-  router.post('/projects/:id/import', importBody, async (req, res) => {
+  router.post('/projects/:id/import', oneAtATime, importBody, async (req, res) => {
     const project = await ownedProject(prisma, currentUser(res).id, idParam(req));
     const file = await readImport(parse(importInput, req.body).content);
     res.json(await withProjectLock(project.id, async () => {
       const { routes, skipped } = await select(file, project.id);
       await assertRoom(prisma, project.id, bytesOf(routes.flatMap(route => route.responses)));
+      await assertRouteCount(prisma, project.id, routes.length, limits);
+      await assertAccountRoom(prisma, currentUser(res).id, accountBytesOf(routes), limits);
       await prisma.$transaction(tx => insertRoutes(tx, project.id, routes), TRANSACTION);
       return { project: publicProject(project), created: routes.length, skipped };
     }));

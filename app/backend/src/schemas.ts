@@ -21,6 +21,7 @@ export const loginInput = z.object({
   login: text().min(1).transform(login => login.trim().toLowerCase()),
   password: z.string().min(1),
 });
+export const deleteAccountInput = z.object({ password: z.string().min(1) });
 export const profileInput = z.object({
   name: title.optional(),
   currentPassword: z.string().min(1).optional(),

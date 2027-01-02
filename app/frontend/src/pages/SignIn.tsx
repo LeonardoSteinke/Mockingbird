@@ -34,6 +34,7 @@ export function SignIn({ create = false }: { create?: boolean }) {
           {create
             ? <p className="suave">{t.sign.haveAccount} <Link href="/login">{t.sign.in}</Link></p>
             : config.data?.registrationOpen && <p className="suave">{t.sign.firstTime} <Link href="/register">{t.sign.create}</Link></p>}
+          {config.data?.publicMode && <p className="suave">{create && `${t.privacy.agree} `}<Link href="/privacy">{t.privacy.title}</Link></p>}
         </div>
         {AdSense && <Suspense><AdSense /></Suspense>}
       </main>

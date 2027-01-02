@@ -3,9 +3,10 @@ import { Router, type Request, type Response } from 'express';
 import { currentUser } from './auth.js';
 import { ApiError, notFound } from './errors.js';
 import { idParam, parse, routeBody, smallBody } from './http.js';
+import type { Limits } from './limits.js';
 import { copyPath } from './paths.js';
 import { withProjectLock } from './projectLock.js';
-import { assertRoom, bytesOf, responseBytes, routeBytes } from './projectSize.js';
+import { accountBytesOf, assertAccountRoom, assertRoom, assertRouteCount, bytesOf, responseBytes, routeBytes } from './projectSize.js';
 import { ownedProject } from './projects.js';
 import {
   insertRoutes, ownedRoute, publicRoute, routeData, routeExists, takenRoutes, type StoredRoute,
@@ -21,8 +22,9 @@ const renumber = (responses: StoredRoute['responses'], position: (index: number)
     .filter(({ order, next }) => order !== next)
     .map(({ id, next }) => ({ where: { id }, data: { order: next } }));
 
-export function routeRoutes(prisma: PrismaClient) {
+export function routeRoutes(prisma: PrismaClient, limits?: Limits) {
   const router = Router();
+  const accountRoom = (res: Response, added: number) => assertAccountRoom(prisma, currentUser(res).id, added, limits);
 
   /** Confere o dono, relê a rota já com as escritas do projeto em fila, muda e devolve a rota. */
   const change = async (res: Response, id: number, task: (route: StoredRoute) => Promise<unknown>) => {
@@ -51,7 +53,9 @@ export function routeRoutes(prisma: PrismaClient) {
     const input = parse(routeInput, req.body);
     const [id] = await withProjectLock(projectId, async () => {
       if ((await takenRoutes(prisma, projectId)).has(input)) throw routeExists();
+      await assertRouteCount(prisma, projectId, 1, limits);
       await assertRoom(prisma, projectId, bytesOf(input.responses));
+      await accountRoom(res, accountBytesOf([input]));
       return prisma.$transaction(tx => insertRoutes(tx, projectId, [input]));
     });
     await sendRoute(prisma, res.status(201), id!);
@@ -78,6 +82,7 @@ export function routeRoutes(prisma: PrismaClient) {
       // Rotas antigas em conflito entre si continuam editáveis, desde que o endereço não mude
       const moved = next.method !== route.method || next.path !== route.path;
       if (moved && (await takenRoutes(prisma, route.projectId, route.id)).has(next)) throw routeExists();
+      await accountRoom(res, accountBytesOf([input]));
       await prisma.endpoint.update({ where: { id: route.id }, data: routeData(input) });
     });
   });
@@ -99,7 +104,10 @@ export function routeRoutes(prisma: PrismaClient) {
       while (taken.has({ method, path: copyPath(route.path, n) })) n++;
       const path = copyPath(route.path, n);
       if (path.length > 2048) throw new ApiError('INVALID_INPUT', 'path: too long to duplicate', 'path');
-      await assertRoom(prisma, projectId, await routeBytes(prisma, route.id));
+      await assertRouteCount(prisma, projectId, 1, limits);
+      const bodies = await routeBytes(prisma, route.id);
+      await assertRoom(prisma, projectId, bodies);
+      await accountRoom(res, bodies + accountBytesOf([{ path, headers, authValue }]));
       return prisma.$transaction(async tx => {
         const [id] = await insertRoutes(tx, projectId, [{
           method: method as RouteInput['method'],
@@ -134,6 +142,7 @@ export function routeRoutes(prisma: PrismaClient) {
       if (route.responses.length >= MAX_RESPONSES)
         throw new ApiError('INVALID_INPUT', `A route can have at most ${MAX_RESPONSES} responses`);
       await assertRoom(prisma, route.projectId, Buffer.byteLength(body));
+      await accountRoom(res, Buffer.byteLength(body));
       const position = Math.min(order, route.responses.length);
       await prisma.endpoint.update({
         where: { id: route.id },
@@ -152,7 +161,11 @@ export function routeRoutes(prisma: PrismaClient) {
     const { id, endpointId } = await ownedResponse(req, res);
     const { body, ...input } = parse(responsePatch, req.body);
     await change(res, endpointId, async ({ projectId }) => {
-      if (body !== undefined) await assertRoom(prisma, projectId, Buffer.byteLength(body) - await responseBytes(prisma, id));
+      if (body !== undefined) {
+        const added = Buffer.byteLength(body) - await responseBytes(prisma, id);
+        await assertRoom(prisma, projectId, added);
+        await accountRoom(res, added);
+      }
       await prisma.endpoint.update({
         where: { id: endpointId },
         // O Prisma não atualiza a data da rota quando só a resposta muda

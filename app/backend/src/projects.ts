@@ -3,7 +3,10 @@ import type { PrismaClient, Project } from '@prisma/client';
 import { Router } from 'express';
 import { currentUser } from './auth.js';
 import { notFound } from './errors.js';
+import type { Limits } from './limits.js';
 import { idParam, parse, smallBody } from './http.js';
+import { withLock } from './projectLock.js';
+import { assertProjectCount } from './projectSize.js';
 import { projectInput, projectPatch } from './schemas.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -18,7 +21,7 @@ export async function ownedProject(prisma: PrismaClient, userId: number, id: num
   return project;
 }
 
-export function projectRoutes(prisma: PrismaClient, onDelete: (projectId: number) => void) {
+export function projectRoutes(prisma: PrismaClient, onDelete: (projectId: number) => void, limits?: Limits) {
   const router = Router();
 
   router.get('/projects', async (_req, res) => {
@@ -46,8 +49,10 @@ export function projectRoutes(prisma: PrismaClient, onDelete: (projectId: number
 
   router.post('/projects', smallBody, async (req, res) => {
     const input = parse(projectInput, req.body);
-    const project = await prisma.project.create({
-      data: { ...input, token: randomUUID(), userId: currentUser(res).id },
+    const userId = currentUser(res).id;
+    const project = await withLock(`user ${userId}`, async () => {
+      await assertProjectCount(prisma, userId, limits);
+      return prisma.project.create({ data: { ...input, token: randomUUID(), userId } });
     });
     res.status(201).json(publicProject(project));
   });

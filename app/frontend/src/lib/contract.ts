@@ -7,6 +7,9 @@ export type AuthType = 'none' | 'bearer' | 'basic'
 export type User = { id: number; login: string; name: string }
 export type Session = { token: string; user: User }
 
+/** `publicMode`: servidor aberto, com limites por conta e página de privacidade. */
+export type ServerConfig = { registrationOpen: boolean; publicMode?: boolean; contactUrl?: string | null }
+
 export type Project = {
   id: number
   name: string
@@ -62,7 +65,7 @@ export type ImportResult = { project: Project; created: number; skipped: { metho
 export type ErrorCode =
   | 'INVALID_INPUT' | 'UNAUTHORIZED' | 'INVALID_CREDENTIALS' | 'FORBIDDEN_ORIGIN' | 'REGISTRATION_CLOSED'
   | 'NOT_FOUND' | 'ROUTE_EXISTS' | 'LOGIN_TAKEN' | 'WRONG_PASSWORD' | 'LAST_RESPONSE' | 'TOO_LARGE'
-  | 'RATE_LIMITED' | 'INVALID_IMPORT' | 'INTERNAL' | 'NO_ANSWER'
+  | 'LIMIT_REACHED' | 'RATE_LIMITED' | 'INVALID_IMPORT' | 'INTERNAL' | 'NO_ANSWER'
 
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024
 /** O servidor guarda as últimas 500 chamadas de cada projeto. */

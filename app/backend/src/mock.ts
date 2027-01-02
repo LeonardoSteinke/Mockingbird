@@ -3,6 +3,9 @@ import { Router, type Request, type Response } from 'express';
 import { loggedHeaders, loggedText, readableBody } from './callCapture.js';
 import type { CallRecorder } from './callRecorder.js';
 import { readMockHeaders, utf8ContentType } from './mockHeaders.js';
+import { BodyBudget } from './bodyBudget.js';
+import type { Limits } from './limits.js';
+import { RateLimiter } from './rateLimit.js';
 import { matchRoute } from './paths.js';
 import { MAX_BODY_BYTES } from './schemas.js';
 
@@ -115,9 +118,14 @@ function splitToken(path: string): { token: string; path: string } {
   }
 }
 
-export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
+/** Aberto direto no navegador, e não chamado por um aplicativo. */
+const isNavigation = (req: Request) => /^(document|iframe|frame|embed|object)$/.test(req.header('Sec-Fetch-Dest') ?? '');
+const NAVIGATION_BLOCKED = new Set(['location', 'refresh', 'content-disposition', 'content-type', 'link']);
+
+export function mockRouter(prisma: PrismaClient, recorder: CallRecorder, limits?: Limits, calls?: RateLimiter) {
   const router = Router();
   const waiting = new Waiting();
+  const budget = new BodyBudget(24 * MAX_BODY_BYTES, MAX_BODY_BYTES);
 
   router.use(async (req, res) => {
     protect(req, res);
@@ -130,6 +138,7 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
       where: { token },
       select: {
         id: true,
+        userId: true,
         endpoints: {
           where: { method: { in: req.method === 'HEAD' ? ['HEAD', 'GET'] : [req.method] } },
           select: { id: true, method: true, path: true },
@@ -138,6 +147,11 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
       },
     });
     if (!project) return sendError(req, res, 401, { error: 'Invalid project token' });
+
+    if (calls?.hit(String(project.userId)))
+      return sendError(req, res, 429, { error: 'Too many calls to this account. Wait a minute.', code: 'RATE_LIMITED' });
+    const release = budget.take(req, res);
+    if (!release) return sendError(req, res, 429, { error: 'The server is receiving too much data', code: 'RATE_LIMITED' });
 
     let tooLarge: boolean;
     let received: Promise<ReturnType<typeof loggedText>>;
@@ -148,6 +162,8 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
       received = readableBody(request.body, req.header('Content-Encoding')).then(loggedText);
     } catch {
       return;
+    } finally {
+      release();
     }
 
     let endpointId: number | null = null;
@@ -201,8 +217,11 @@ export function mockRouter(prisma: PrismaClient, recorder: CallRecorder) {
       const response = await prisma.response.findUnique({ where: { id: chosen.id } });
       if (!response) return fail(404, 'Endpoint not found');
 
+      // Num servidor aberto, um link do mock não pode servir de isca: no navegador vira texto puro, sem redirecionar
+      const plain = limits && isNavigation(req);
+      if (plain) res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       for (const [name, value] of Object.entries(readMockHeaders(route.headers)))
-        res.setHeader(name, name.toLowerCase() === 'content-type' ? utf8ContentType(value)! : value);
+        if (!plain || !NAVIGATION_BLOCKED.has(name.toLowerCase())) res.setHeader(name, name.toLowerCase() === 'content-type' ? utf8ContentType(value)! : value);
 
       res.status(response.statusCode);
       const bodiless = response.statusCode === 204 || response.statusCode === 304;

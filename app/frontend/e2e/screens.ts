@@ -27,5 +27,7 @@ export const SCREENS: [name: string, path: (seed: Seed) => string, open?: (page:
   ['configuracoes', ({ shop }) => `/project/${shop.id}/settings`, page => expect(page.locator('#settings-name')).toBeVisible()],
   ['apagar-projeto', ({ shop }) => `/project/${shop.id}/settings`, page => page.locator('.secao').last().getByRole('button').click()],
   ['conta', () => '/account', page => expect(page.locator('#account-name')).toBeVisible()],
+  ['excluir-conta', () => '/account', page => page.locator('.secao').last().getByRole('button').click()],
+  ['privacidade', () => '/privacy'],
   ['nao-existe', () => '/nada'],
 ]

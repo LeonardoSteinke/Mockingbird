@@ -17,6 +17,12 @@ export class CallHub {
   isFull(projectId: number) { return this.count(projectId) >= MAX_CLIENTS_PER_PROJECT; }
   count(projectId: number) { return this.clients.get(projectId)?.size ?? 0; }
 
+  countUser(userId: number) {
+    let total = 0;
+    for (const project of this.clients.values()) for (const client of project.values()) if (client.userId === userId) total++;
+    return total;
+  }
+
   add(projectId: number, userId: number, res: Response) {
     // Desconectou enquanto o dono era conferido: o 'close' já passou e não voltaria
     if (res.destroyed || res.closed) return;

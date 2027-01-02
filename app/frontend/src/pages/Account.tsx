@@ -5,6 +5,7 @@ import { Heading } from '../components/Heading'
 import { Section } from '../components/Section'
 import { ShortField } from '../components/ShortField'
 import { TopBar } from '../components/TopBar'
+import { DeleteAccount } from '../dialogs/DeleteAccount'
 import { Shortcuts } from '../dialogs/Shortcuts'
 import { useTexts } from '../i18n'
 import { api } from '../lib/api'
@@ -40,6 +41,9 @@ export default function Account() {
           <Password />
           <Section title={t.account.signOut} text={t.account.signOutText}>
             <button type="button" className="b borda" onClick={signOut}>{t.account.signOut}</button>
+          </Section>
+          <Section title={t.account.delete} text={t.account.deleteText}>
+            <button type="button" className="b borda" onClick={() => openDialog(<DeleteAccount />)}>{t.account.delete}</button>
           </Section>
         </div>
       </main>

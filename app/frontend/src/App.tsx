@@ -19,6 +19,7 @@ import { NotFound } from './pages/NotFound'
 import { Projects } from './pages/Projects'
 import { SignIn } from './pages/SignIn'
 
+const Privacy = lazy(() => import('./pages/Privacy'))
 const Account = lazy(() => import('./pages/Account'))
 const ProjectPage = lazy(() => import('./pages/project/ProjectPage'))
 const ProjectSettings = lazy(() => import('./pages/project/ProjectSettings'))
@@ -39,6 +40,7 @@ export function App() {
 
 function Screens() {
   const current = useStore(session)
+  const [path] = useAppLocation()
   const token = current?.token
   const userId = current?.user?.id
   useEffect(() => { if (userId) openDrafts(userId) }, [userId])
@@ -61,6 +63,8 @@ function Screens() {
     openDialog(<Shortcuts />)
     return true
   })
+
+  if (path === '/privacy') return <Suspense><Privacy /></Suspense>
 
   // Sem sessão, Entrar aparece no próprio endereço pedido: depois de entrar, a pessoa já está lá
   if (!token) {

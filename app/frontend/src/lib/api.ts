@@ -1,5 +1,5 @@
 import type {
-  CallPage, ErrorCode, ImportResult, MockResponse, Project, ProjectSummary, ResponseInput, Route, RouteInput, RoutePatch, Session, User,
+  CallPage, ErrorCode, ImportResult, MockResponse, Project, ProjectSummary, ResponseInput, Route, RouteInput, RoutePatch, ServerConfig, Session, User,
 } from './contract'
 import { session } from './session'
 
@@ -24,7 +24,7 @@ export class ApiError extends Error {
 const KNOWN: Record<ErrorCode, true> = {
   INVALID_INPUT: true, UNAUTHORIZED: true, INVALID_CREDENTIALS: true, FORBIDDEN_ORIGIN: true, REGISTRATION_CLOSED: true,
   NOT_FOUND: true, ROUTE_EXISTS: true, LOGIN_TAKEN: true, WRONG_PASSWORD: true, LAST_RESPONSE: true, TOO_LARGE: true,
-  RATE_LIMITED: true, INVALID_IMPORT: true, INTERNAL: true, NO_ANSWER: true,
+  LIMIT_REACHED: true, RATE_LIMITED: true, INVALID_IMPORT: true, INTERNAL: true, NO_ANSWER: true,
 }
 
 /** Sem corpo no formato da API, quem respondeu foi um proxy no caminho. */
@@ -76,11 +76,12 @@ async function request<T>(method: string, path: string, body?: unknown, options?
 const SLOW = { timeoutMs: 120_000 }
 
 export const api = {
-  config: (signal?: AbortSignal) => request<{ registrationOpen: boolean }>('GET', '/config', undefined, { signal }),
+  config: (signal?: AbortSignal) => request<ServerConfig>('GET', '/config', undefined, { signal }),
   register: (input: { login: string; name: string; password: string }) => request<Session>('POST', '/register', input),
   login: (input: { login: string; password: string }) => request<Session>('POST', '/login', input),
   me: () => request<User>('GET', '/me'),
   updateMe: (input: { name?: string; currentPassword?: string; newPassword?: string }) => request<Session>('PUT', '/me', input),
+  deleteMe: (password: string) => request<void>('DELETE', '/me', { password }),
 
   projects: (signal?: AbortSignal) => request<ProjectSummary[]>('GET', '/projects', undefined, { signal }),
   project: (id: number, signal?: AbortSignal) => request<Project>('GET', `/projects/${id}`, undefined, { signal }),

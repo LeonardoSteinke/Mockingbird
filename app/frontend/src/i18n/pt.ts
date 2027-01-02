@@ -15,6 +15,7 @@ export const pt = {
     WRONG_PASSWORD: 'A senha atual não confere.',
     LAST_RESPONSE: 'A rota precisa de ao menos uma resposta.',
     TOO_LARGE: 'Passou do tamanho aceito: 1 MB por corpo, 5 MB por arquivo e 50 MB de respostas por projeto.',
+    LIMIT_REACHED: 'Você chegou ao limite deste servidor: 10 projetos, 500 rotas por projeto e 20 MB por conta. Apague algo para continuar.',
     RATE_LIMITED: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
     INVALID_IMPORT: 'Não reconheci o formato. Use OpenAPI 3 ou um arquivo exportado do Mockingbird.',
     INTERNAL: 'O servidor falhou. Tente de novo.',
@@ -361,6 +362,39 @@ export const pt = {
     passwordChanged: 'Senha trocada',
     signOut: 'Sair',
     signOutText: 'Encerra a sessão neste aparelho.',
+    delete: 'Excluir conta',
+    deleteText: 'Apaga a conta, os projetos e o histórico.',
+    deleteTitle: 'Excluir a conta?',
+    deleteConfirm: 'Os projetos, as rotas e as chamadas somem agora, e os endereços dos mocks param de responder. Não dá para desfazer.',
+    deleted: 'Conta excluída',
+  },
+
+  privacy: {
+    title: 'Privacidade e uso',
+    agree: 'Ao criar a conta, você concorda com',
+    contact: 'Dúvidas, pedidos sobre seus dados ou denúncias:',
+    contactLink: 'fale com quem mantém este servidor',
+    back: 'Voltar',
+    sections: [
+      { title: 'O que fica guardado', items: [
+        'Seu usuário, seu nome e sua senha, esta só em forma cifrada, que não dá para ler de volta. Não pedimos e-mail.',
+        'Os projetos, as rotas e as respostas que você cria.',
+        'As últimas chamadas feitas aos seus mocks, com cabeçalhos e corpo. Só você as vê no site. Quem administra o servidor tem acesso técnico ao banco.',
+        'Registros técnicos com o endereço IP de quem acessa, para segurança e para resolver falhas.',
+        'No seu navegador, a sessão e as preferências. A conexão passa pela Cloudflare, que protege o site.',
+      ] },
+      { title: 'Seus direitos', items: [
+        'Você pode exportar cada projeto e corrigir seu nome quando quiser.',
+        'Em Conta, Excluir conta apaga na hora a conta e tudo o que é dela. Cópias de segurança somem em alguns dias.',
+        'Seus dados não são vendidos.',
+      ] },
+      { title: 'Regras de uso', items: [
+        'Não coloque dados reais de pessoas, senhas ou chaves nos mocks: o endereço é público para quem o tiver.',
+        'Não use para golpes, cópias de outros sites, distribuição de arquivos nocivos ou ataques. Contas assim são apagadas.',
+        'Há limites: 10 projetos e 20 MB por conta, e 600 chamadas por minuto. Quem abusa é bloqueado por um tempo.',
+        'O serviço é gratuito e sem garantia: pode ficar fora do ar ou acabar. Exporte o que for importante.',
+      ] },
+    ],
   },
 
   search: {

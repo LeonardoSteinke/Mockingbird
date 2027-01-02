@@ -42,7 +42,7 @@ Mudanças, com uma migração nova em SQL que **preserva os dados** e roda sozin
 ## API
 
 Prefixo público `/api`, removido pelo proxy. JSON. `Authorization: Bearer <jwt>` em tudo, menos `/`, `/health`, `/config`, `/login`, `/register`, `/mock`.
-Erro: `{ "error": "texto em inglês", "code": "CODIGO" }`. O site traduz pelo `code`. Códigos: `INVALID_INPUT` (com `field` quando couber) 400, `UNAUTHORIZED` 401, `INVALID_CREDENTIALS` 401, `FORBIDDEN_ORIGIN` 403, `REGISTRATION_CLOSED` 403, `NOT_FOUND` 404, `ROUTE_EXISTS` 409, `LOGIN_TAKEN` 409, `WRONG_PASSWORD` 400, `LAST_RESPONSE` 409, `TOO_LARGE` 413, `RATE_LIMITED` 429, `INVALID_IMPORT` 400, `INTERNAL` 500. Recurso de outra conta: 404.
+Erro: `{ "error": "texto em inglês", "code": "CODIGO" }`. O site traduz pelo `code`. Códigos: `INVALID_INPUT` (com `field` quando couber) 400, `UNAUTHORIZED` 401, `INVALID_CREDENTIALS` 401, `FORBIDDEN_ORIGIN` 403, `REGISTRATION_CLOSED` 403, `NOT_FOUND` 404, `ROUTE_EXISTS` 409, `LOGIN_TAKEN` 409, `WRONG_PASSWORD` 400, `LAST_RESPONSE` 409, `LIMIT_REACHED` 409, `TOO_LARGE` 413, `RATE_LIMITED` 429, `INVALID_IMPORT` 400, `INTERNAL` 500. Recurso de outra conta: 404.
 
 ```ts
 type User     = { id: number; login: string; name: string }
@@ -88,7 +88,7 @@ type Method   = 'GET'|'POST'|'PUT'|'PATCH'|'DELETE'|'HEAD'|'OPTIONS'
 | `DELETE /projects/:id/calls` | | 204 |
 | `GET /projects/:id/calls/stream` | | SSE: `data: <Call>`; `: heartbeat` a cada 25 s |
 
-Limites: nome 100, descrição 500, caminho 2048, corpo da resposta 1 MB, atraso 0–30000 ms, código 200–599, 50 respostas por rota, 50 MB de respostas por projeto (`TOO_LARGE`; projeto antigo acima disso continua respondendo e só não cresce), importação 5 MB e 500 rotas. Chamadas em atraso ao mesmo tempo: 100 por projeto e 500 no servidor; além disso, 429 `RATE_LIMITED`. Senha de 10 caracteres a 72 bytes; trocá-la encerra as outras sessões, e `PUT /me` devolve um token novo. Na atualização, todos entram de novo uma vez. Cadastro só com `ALLOW_REGISTRATION=true`. Login: 10 tentativas erradas por IP a cada 15 minutos; acertar não apaga as erradas.
+Limites: nome 100, descrição 500, caminho 2048, corpo da resposta 1 MB, atraso 0–30000 ms, código 200–599, 50 respostas por rota, 50 MB de respostas por projeto (`TOO_LARGE`; projeto antigo acima disso continua respondendo e só não cresce), importação 5 MB e 500 rotas. Chamadas em atraso ao mesmo tempo: 100 por projeto e 500 no servidor; além disso, 429 `RATE_LIMITED`. Senha de 10 caracteres a 72 bytes; trocá-la encerra as outras sessões, e `PUT /me` devolve um token novo. Na atualização, todos entram de novo uma vez. Cadastro só com `ALLOW_REGISTRATION=true`. `DELETE /me` com `{ password }` apaga a conta. Com `PUBLIC_MODE=true` valem os tetos de `limits.ts` e o bloqueio de `shield.ts`, e `GET /config` traz também `publicMode` e `contactUrl`. Login: 10 tentativas erradas por IP a cada 15 minutos; acertar não apaga as erradas.
 
 `callCount24h` conta só o que está guardado (500 por projeto): de 500 para cima, a tela mostra "500+". `limit` de chamadas vai até 100. Até 20 transmissões ao vivo por projeto.
 

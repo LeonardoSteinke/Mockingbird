@@ -22,7 +22,7 @@ services:
       context: ./app/backend
       target: production
     container_name: mockingbird-backend
-    mem_limit: 384m
+    mem_limit: 512m
     environment:
       PORT: 3000
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL não configurada}
@@ -31,6 +31,10 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
       # Cadastro fechado por padrão; ALLOW_REGISTRATION=true no .env reabre
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
+      # Limites por conta e bloqueio de abuso, para servidores abertos a qualquer pessoa
+      PUBLIC_MODE: ${PUBLIC_MODE:-false}
+      MAX_ACCOUNTS: ${MAX_ACCOUNTS:-}
+      CONTACT_URL: ${CONTACT_URL:-}
     expose: ["3000"]
     depends_on:
       postgres:
@@ -69,6 +73,12 @@ volumes:
   postgres_data:
 
 networks:
+  # O banco e o backend não precisam de internet
+  default:
+    internal: true
+    driver_opts:
+      # `isolated` tira também o acesso ao próprio servidor; requer Docker 28
+      com.docker.network.bridge.gateway_mode_ipv4: ${DB_NETWORK_GATEWAY:-nat}
   proxy_net:
     external: true
     name: ${PROXY_NETWORK:-media_server_media_net}
