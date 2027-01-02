@@ -19,6 +19,28 @@ test('criar conta já entra; faltando algo, o foco vai ao campo', async ({ page 
   await expect(page.getByRole('button', { name: 'Importar OpenAPI' })).toBeVisible()
 })
 
+test('o idioma troca antes de entrar, sem perder o que foi digitado, e continua escolhido', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('/register')
+  await page.getByLabel('Nome', { exact: true }).fill('Ana')
+  await page.getByRole('button', { name: 'Criar conta' }).click()
+  await expect(page.locator('#login-erro')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'PT', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  for (const [width, height] of [[1360, 500], [820, 500], [320, 700]] as const) {
+    await page.setViewportSize({ width, height })
+    const [mark, button] = await Promise.all([page.locator('.entrada .marca').boundingBox(), page.getByRole('button', { name: 'PT', exact: true }).boundingBox()])
+    expect(mark!.x + mark!.width <= button!.x || button!.y + button!.height <= mark!.y, `em ${width}`).toBe(true)
+  }
+  await page.getByRole('button', { name: 'EN', exact: true }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create account')
+  await expect(page.locator('#login-erro')).toHaveCount(0)
+  await expect(page.locator('#name')).toHaveValue('Ana')
+  await page.goto('/login')
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'PT', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
+})
+
 test('criar conta some com o cadastro fechado', async ({ page }) => {
   await page.route('**/api/config', route => route.fulfill({ json: { registrationOpen: false } }))
   await page.goto('/')

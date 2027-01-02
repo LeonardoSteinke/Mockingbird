@@ -19,9 +19,12 @@ a.linha-projeto:hover { background: var(--asa); }
 
 /* Entrar */
 .entrada { min-height: 100dvh; display: grid; grid-template-columns: minmax(400px, 5fr) 7fr; }
-.entrada main { background: var(--peito); padding: var(--e12); display: flex; flex-direction: column; justify-content: center; }
+.entrada main { position: relative; background: var(--peito); padding: var(--e12); display: flex; flex-direction: column; justify-content: center; }
 .entrada .dentro { width: 100%; max-width: 360px; margin: 0 auto; display: grid; gap: var(--e5); }
 .entrada .marca { width: 264px; height: 96px; margin: 0 0 var(--e4) -8px; }
+.idioma { position: absolute; top: var(--e4); right: var(--e4); display: flex; }
+.idioma .b { width: 44px; padding: 0; font-size: var(--t-14); font-weight: 400; color: var(--tinta-2); }
+.idioma .b[aria-pressed=true] { font-weight: 700; color: var(--tinta); text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
 .entrada h1 { font-size: var(--t-22); }
 .entrada form { display: grid; gap: var(--e4); }
 .entrada aside { display: grid; align-content: center; padding: var(--e12); }
@@ -50,7 +53,7 @@ dialog.d-busca { margin-top: 12vh; width: min(600px, calc(100vw - 32px)); }
 .puladas li span:last-child { grid-column: 2; color: var(--tinta-2); font-size: var(--t-14); }
 
 @media (max-width: 1179px) {
-  .entrada { grid-template-columns: minmax(360px, 1fr) 1fr; } .entrada main, .entrada aside { padding: var(--e8); }
+  .entrada { grid-template-columns: minmax(360px, 1fr) 1fr; } .entrada main, .entrada aside { padding: var(--e8); } .entrada main { padding-top: var(--e12); } .idioma { top: 0; right: 0; }
   .linha-projeto { grid-template-columns: minmax(0, 1fr) 70px 150px 130px; }
 }
 @media (max-width: 719px) {
@@ -58,7 +61,7 @@ dialog.d-busca { margin-top: 12vh; width: min(600px, calc(100vw - 32px)); }
   .linha-projeto { display: flex; flex-wrap: wrap; gap: 2px var(--e4); } .linha-projeto > :first-child { flex: 1 0 100%; } .linha-projeto.cabeca { display: none; }
   .linha-projeto .n { font-size: var(--t-14); }
   .secao { grid-template-columns: minmax(0, 1fr); padding: var(--e5) 0; }
-  .entrada { grid-template-columns: 1fr; } .entrada aside { display: none; } .entrada main { padding: var(--e8) var(--e5); justify-content: flex-start; }
+  .entrada { grid-template-columns: 1fr; } .entrada aside { display: none; } .entrada main { padding: var(--e12) var(--e5) var(--e8); justify-content: flex-start; }
   .entrada .marca { width: 220px; height: 80px; }
   dialog.d-busca { width: 100vw; margin: 0; border-radius: 0 0 var(--r-camada) var(--r-camada); max-height: 80dvh; }
 }

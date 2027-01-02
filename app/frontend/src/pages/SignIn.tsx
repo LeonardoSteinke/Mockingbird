@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { lazy, Suspense, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'wouter'
 import { Field, PasswordField } from '../components/fields'
 import { Heading } from '../components/Heading'
@@ -12,6 +12,7 @@ import { PROVIDER_LABEL } from '../lib/contract'
 import { codeOf, fieldText } from '../lib/errors'
 import { useFormErrors } from '../lib/forms'
 import { usePageTitle } from '../lib/page'
+import { language } from '../lib/preferences'
 import { expired, session } from '../lib/session'
 import { useStore } from '../lib/store'
 
@@ -29,6 +30,7 @@ export function SignIn({ create = false, problem }: { create?: boolean; problem?
   return (
     <div className="entrada">
       <main>
+        <LanguageSwitch />
         <div className="dentro">
           <Brand />
           <Heading>{title}</Heading>
@@ -51,12 +53,27 @@ export function SignIn({ create = false, problem }: { create?: boolean; problem?
   )
 }
 
+/** Quem ainda não entrou não chega à tela Conta, onde fica a escolha completa. */
+function LanguageSwitch() {
+  const t = useTexts()
+  const current = useStore(language)
+  return (
+    <div className="idioma" role="group" aria-label={t.account.language}>
+      {([['pt', 'PT', 'Português'], ['en', 'EN', 'English']] as const).map(([value, short, full]) => (
+        <button key={value} type="button" className="b" title={full} aria-pressed={current === value} onClick={() => language.set(value)}>{short}</button>
+      ))}
+    </div>
+  )
+}
+
 type FormField = 'name' | 'login' | 'password' | 'confirm' | 'general'
 
 function SignForm({ create, notice }: { create: boolean; notice: string | null }) {
   const t = useTexts()
   const { form, errors, fail, clear } = useFormErrors<FormField>()
   const [busy, setBusy] = useState(false)
+  // Os erros guardados estão no idioma anterior
+  useEffect(() => language.subscribe(clear), [clear])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
