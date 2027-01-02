@@ -43,7 +43,7 @@ export function SignIn({ create = false }: { create?: boolean }) {
   )
 }
 
-type FormField = 'name' | 'login' | 'password' | 'general'
+type FormField = 'name' | 'login' | 'password' | 'confirm' | 'general'
 
 function SignForm({ create, notice }: { create: boolean; notice: string | null }) {
   const t = useTexts()
@@ -54,13 +54,14 @@ function SignForm({ create, notice }: { create: boolean; notice: string | null }
     event.preventDefault()
     if (busy) return
     const data = new FormData(event.currentTarget)
-    const [name, login, password] = ['name', 'login', 'password'].map(key => String(data.get(key) ?? '')) as [string, string, string]
+    const [name = '', login = '', password = '', confirm = ''] = ['name', 'login', 'password', 'confirm'].map(key => String(data.get(key) ?? ''))
     const found: typeof errors = {}
     if (create && !name.trim()) found.name = t.invalid.userName
     if (!login.trim()) found.login = t.invalid.login
     if (!password) found.password = t.invalid.password
     else if (create && password.length < 10) found.password = t.invalid.passwordShort
     else if (create && new TextEncoder().encode(password).length > 72) found.password = t.invalid.passwordLong
+    else if (create && confirm !== password) found.confirm = t.invalid.passwordMismatch
     if (Object.keys(found).length) return fail(found)
     clear()
     setBusy(true)
@@ -80,6 +81,7 @@ function SignForm({ create, notice }: { create: boolean; notice: string | null }
       {create && <Field id="name" name="name" label={t.sign.name} autoComplete="name" maxLength={100} error={errors.name} />}
       <Field id="login" name="login" label={t.sign.login} autoComplete="username" autoCapitalize="off" spellCheck={false} maxLength={create ? 100 : undefined} error={errors.login} />
       <PasswordField id="password" name="password" label={t.sign.password} autoComplete={create ? 'new-password' : 'current-password'} hint={create ? t.sign.passwordHint : undefined} error={errors.password} />
+      {create && <PasswordField id="confirm" name="confirm" label={t.sign.confirmPassword} autoComplete="new-password" error={errors.confirm} />}
       <button className="b cheio" aria-disabled={busy}>{create ? t.sign.create : t.sign.in}</button>
     </form>
   )
